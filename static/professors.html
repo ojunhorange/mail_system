@@ -314,16 +314,26 @@
 
             if (!name) { resultEl.textContent = '검색할 교수님 성함을 입력하세요.'; return; }
 
-            const prof = professors.find(p => p.name.replace('\n', '') === name);
-            if (prof) {
-                const tableId = prof.box === '6x5' ? 'mailbox6x5' : 'mailbox12x5';
-                const cell = document.getElementById(`${tableId}-${prof.row}-${prof.col}`);
-                if (cell) cell.classList.add('highlight');
-                resultEl.textContent = `[${prof.name}] 위치를 찾았습니다.`;
-                cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            } else {
+            // 부분일치: "김동"으로 김동현·김동선 등을 전부 찾아 하이라이트
+            const kw = name.toLowerCase();
+            const found = professors.filter(p => p.name.replace(/\n/g, '').toLowerCase().includes(kw));
+            if (!found.length) {
                 resultEl.textContent = `'${name}' 교수님은 존재하지 않습니다.`;
+                return;
             }
+            let firstCell = null;
+            found.forEach(p => {
+                const tableId = p.box === '6x5' ? 'mailbox6x5' : 'mailbox12x5';
+                const cell = document.getElementById(`${tableId}-${p.row}-${p.col}`);
+                if (!cell) return;
+                cell.classList.add('highlight');
+                if (!firstCell) firstCell = cell;
+            });
+            const names = found.map(p => p.name.replace(/\n/g, ' ')).join(', ');
+            resultEl.textContent = found.length === 1
+                ? `[${names}] 위치를 찾았습니다.`
+                : `${found.length}명 찾음: ${names}`;
+            if (firstCell) firstCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
         document.getElementById('profName').addEventListener('keyup', e => {
