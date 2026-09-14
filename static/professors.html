@@ -157,17 +157,6 @@
             }
         }
 
-        .result-edit-btn {
-            margin-left: 8px;
-            padding: 3px 10px;
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            background: var(--surface);
-            color: var(--accent);
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-        }
     </style>
 </head>
 
@@ -185,7 +174,7 @@
         </div>
         <p id="result"></p>
         <p style="font-size:14px; color:var(--muted); margin:-8px 0 16px;">
-            칸에 마우스를 올려 ✎(빈 칸은 ＋)를 클릭하거나 더블클릭하면 성함을 수정·추가할 수 있습니다.
+            칸에 마우스를 올려 ✎(빈 칸은 ＋)를 클릭하거나 더블클릭하면 교수님을 수정·추가할 수 있습니다.
         </p>
 
         <h2>6×5 사물함</h2>
@@ -247,14 +236,26 @@
             });
         }
 
-        // ── 성함 수정(✎ 클릭 또는 더블클릭) ──────────────────────
+        // ── 성함 수정(✎ 클릭 또는 더블클릭) — 비워두고 확인하면 삭제 ──
         async function renameProfessor(id) {
             const p = professors.find(x => x.id === id);
             if (!p) return;
-            const newName = prompt('교수님 성함을 입력하세요.', p.name);
+            const newName = prompt('교수님 성함을 입력하세요. (비워두고 확인하면 삭제됩니다)', p.name);
             if (newName === null) return; // 취소
             const trimmed = newName.trim();
-            if (!trimmed || trimmed === p.name) return;
+            if (trimmed === p.name) return; // 변경 없음
+
+            if (!trimmed) {
+                if (!confirm(`${p.name} 교수님을 삭제하시겠습니까?`)) return;
+                const res = await fetch(`/api/professors/${id}`, { method: 'DELETE' });
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    alert(err.detail || '삭제에 실패했습니다.');
+                    return;
+                }
+                await loadProfessors();
+                return;
+            }
 
             const res = await fetch(`/api/professors/${id}`, {
                 method: 'PATCH',
@@ -318,8 +319,7 @@
                 const tableId = prof.box === '6x5' ? 'mailbox6x5' : 'mailbox12x5';
                 const cell = document.getElementById(`${tableId}-${prof.row}-${prof.col}`);
                 if (cell) cell.classList.add('highlight');
-                resultEl.innerHTML = `[${escapeHtml(prof.name)}] 위치를 찾았습니다.` +
-                    `<button class="result-edit-btn" onclick="renameProfessor(${prof.id})">✎ 이름 수정</button>`;
+                resultEl.textContent = `[${prof.name}] 위치를 찾았습니다.`;
                 cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
             } else {
                 resultEl.textContent = `'${name}' 교수님은 존재하지 않습니다.`;

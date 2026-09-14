@@ -563,6 +563,8 @@ class ProfessorUpdate(BaseModel):
 @app.patch("/api/professors/{professor_id}")
 def update_professor(professor_id: int, body: ProfessorUpdate):
     """교수님 성함/우편함 위치 수정. 사물함 종류별 유효 범위와 자리 중복을 검증한다."""
+    if not body.name.strip():
+        raise HTTPException(status_code=400, detail="성함을 입력해야 합니다")
     if body.box not in BOX_DIMENSIONS:
         raise HTTPException(status_code=400, detail="사물함 종류는 '6x5' 또는 '12x5'여야 합니다")
     rows, cols = BOX_DIMENSIONS[body.box]
@@ -589,6 +591,20 @@ def update_professor(professor_id: int, body: ProfessorUpdate):
         conn.commit()
         row = conn.execute("SELECT id, name, box, row, col FROM professor WHERE id=?", (professor_id,)).fetchone()
         return dict(row)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/professors/{professor_id}")
+def delete_professor(professor_id: int):
+    """교수님 삭제 (자리를 비워서 다른 교수님을 다시 배정할 수 있게 함)."""
+    conn = get_db()
+    try:
+        result = conn.execute("DELETE FROM professor WHERE id=?", (professor_id,))
+        conn.commit()
+        if result.rowcount == 0:
+            raise HTTPException(status_code=404, detail="해당 교수님이 없습니다")
+        return {"ok": True}
     finally:
         conn.close()
 
