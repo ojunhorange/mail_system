@@ -136,6 +136,12 @@ class MailCreate(BaseModel):
     received_at: Optional[str] = None  # YYYY-MM-DD
 
 
+def validate_name(name):
+    name = (name or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="수신인 이름을 입력해야 합니다")
+    return name
+
 def validate_location(building, unit, org):
     """건물+호수 / 소속 단체 중 하나만 채워졌는지 확인하고 정리된 (building, unit, org)를 돌려준다."""
     building = _norm_loc(building)
@@ -232,11 +238,12 @@ def create_mail(body: MailCreate): #body는 아마 우편물 추가에서 입력
     today = date.today().isoformat() #날짜객체를 YYYY-MM-DD의 str
     received = body.received_at or today #앞의 값이 존재하면 앞의 값 사용 아니면 뒤의 값
 
+    name = validate_name(body.name)
     building, unit, org = validate_location(body.building, body.unit, body.org)
 
     conn = get_db()
     try:
-        person_id = upsert_person(conn, body.name, building, unit, org)
+        person_id = upsert_person(conn, name, building, unit, org)
         conn.commit()
 
         cursor = conn.execute("""
@@ -266,6 +273,7 @@ class MailUpdate(BaseModel):
 @app.patch("/api/mails/{mail_id}")
 def update_mail(mail_id: int, body: MailUpdate):
     """잘못 입력된 우편물 정보 수정. 수신인 정보가 바뀌면 person도 upsert."""
+    name = validate_name(body.name)
     building, unit, org = validate_location(body.building, body.unit, body.org)
     received = body.received_at or date.today().isoformat()
 
@@ -275,7 +283,7 @@ def update_mail(mail_id: int, body: MailUpdate):
         if not existing:
             raise HTTPException(status_code=404, detail="해당 우편물이 없습니다")
 
-        person_id = upsert_person(conn, body.name, building, unit, org)
+        person_id = upsert_person(conn, name, building, unit, org)
         conn.execute("""
             UPDATE mail SET person_id=?, mail_type=?, size=?, sender=?, received_at=?
             WHERE id=?
@@ -363,6 +371,7 @@ def update_person(person_id: int, body: PersonUpdate):
         if not target:
             raise HTTPException(status_code=404, detail="해당 수신인이 없습니다")
 
+        name = validate_name(body.name)
         building, unit, org = validate_location(body.building, body.unit, body.org)
         key = compute_location_key(building, unit, org)
 
@@ -370,7 +379,7 @@ def update_person(person_id: int, body: PersonUpdate):
         existing = conn.execute("""
             SELECT id FROM person
             WHERE name=? AND location_key=? AND id != ?
-        """, (body.name, key, person_id)).fetchone()
+        """, (name, key, person_id)).fetchone()
 
         if existing:
             # 병합: person_id의 모든 mail을 existing.id로 이전 후 person_id 삭제
@@ -384,7 +393,7 @@ def update_person(person_id: int, body: PersonUpdate):
             # 단순 업데이트
             conn.execute("""
                 UPDATE person SET name=?, building=?, unit=?, org=?, location_key=? WHERE id=?
-            """, (body.name, building, unit, org, key, person_id))
+            """, (name, building, unit, org, key, person_id))
             conn.commit()
             return {"ok": True, "merged_into": person_id}
     finally:
