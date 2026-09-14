@@ -53,7 +53,46 @@ function buildReceiverAddr(userName, { building, unit, org }) {
   return userName;
 }
 
-// mail_system(/api/mails)에 우편 등록
+// 웹 등록 모달(submitMail)과 같은 규칙. 문제가 있으면 메시지, 없으면 null
+function validateForm(userName, { building, unit, org }, locMode) {
+  if (!userName) return '수신인 이름을 입력하세요';
+  if (locMode === 'addr') {
+    if (!building) return '건물명을 입력하세요';
+    if (!unit) return '호수를 입력하세요';
+  } else if (!org) {
+    return '소속 단체를 입력하세요';
+  }
+  return null;
+}
+
+function resetForm() {
+  document.getElementById('name').value = '';
+  document.getElementById('sender').value = '';
+  document.getElementById('unit').value = '';
+  document.getElementById('org').value = '';
+  document.getElementById('building').value = '우정정보관';
+  document.getElementById('building-custom').value = '';
+  document.getElementById('size').value = 'S';
+  document.querySelector('input[name="mailType"][value="일반"]').checked = true;
+  document.querySelector('input[name="locMode"][value="addr"]').checked = true;
+  updateLocVisibility();
+  document.getElementById('person-suggest').style.display = 'none';
+}
+
+// 현재 탭의 content.js에 메일 제목/본문 채우기 요청. 성공 여부를 돌려준다
+function sendFill(payload) {
+  return new Promise(resolve => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      if (!tabs[0]) return resolve(false);
+      chrome.tabs.sendMessage(tabs[0].id, { type: 'FILL', ...payload }, () => {
+        // 웹메일 탭이 아니면 content.js가 없어서 lastError가 설정된다
+        resolve(!chrome.runtime.lastError);
+      });
+    });
+  });
+}
+
+// mail_system(/api/mails)에 우편 등록. 성공 여부를 돌려준다
 async function registerMail({ mailType, userName, senderAddr, loc, size }) {
   try {
     const res = await fetch(MAIL_SYSTEM_URL, {
@@ -69,13 +108,12 @@ async function registerMail({ mailType, userName, senderAddr, loc, size }) {
     });
     if (!res.ok) {
       console.warn('mail_system 등록 실패', res.status, await res.text());
-      setStatus('⚠ 등록 실패 (서버 확인)', 'err');
-      return;
+      return false;
     }
-    setStatus('✅ 등록됨', 'ok');
+    return true;
   } catch (err) {
     console.warn('mail_system 연결 실패', err);
-    setStatus('⚠ 등록 실패 (서버 확인)', 'err');
+    return false;
   }
 }
 
@@ -172,30 +210,38 @@ document.addEventListener('click', e => {
   }
 });
 
-// 1) 팝업 내 "입력" 버튼 클릭 리스너 등록
-document.getElementById('submitBtn').addEventListener('click', () => {
-  // 2) 팝업 내 폼 값 읽어오기
+const submitBtn = document.getElementById('submitBtn');
+
+submitBtn.addEventListener('click', async () => {
   const mailType   = document.querySelector('input[name="mailType"]:checked').value;
+  const locMode    = document.querySelector('input[name="locMode"]:checked').value;
   const userName   = document.getElementById('name').value.trim();
   const senderAddr = document.getElementById('sender').value.trim();
   const size       = document.getElementById('size').value;
   const loc        = readLocation();
+
+  const error = validateForm(userName, loc, locMode);
+  if (error) { setStatus('⚠ ' + error, 'err'); return; }
+
+  submitBtn.disabled = true;
+  setStatus('등록 중…');
+
+  // 웹메일 탭에서 본문을 채운 경우에만 DB에 등록 (안내 메일 없이 등록되는 일이 없도록)
   const receiverAddr = buildReceiverAddr(userName, loc);
+  const filled = await sendFill({ mailType, userName, senderAddr, receiverAddr });
+  if (!filled) {
+    submitBtn.disabled = false;
+    setStatus('⚠ 메일 작성 탭(mail.korea.ac.kr)에서 실행하세요', 'err');
+    return;
+  }
 
-  // 3) 현재 활성 탭에 메시지 전송 (메일 제목/본문 채우기)
-  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-    chrome.tabs.sendMessage(
-      tabs[0].id,
-      {
-        type: 'FILL',
-        mailType,
-        userName,
-        senderAddr,
-        receiverAddr
-      }
-    );
-  });
+  const registered = await registerMail({ mailType, userName, senderAddr, loc, size });
+  submitBtn.disabled = false;
 
-  // 4) mail_system에도 자동 등록 (이메일 채우기와 독립적으로 동작)
-  registerMail({ mailType, userName, senderAddr, loc, size });
+  if (!registered) {
+    setStatus('⚠ 등록 실패 (서버 확인)', 'err');
+    return;
+  }
+  setStatus('✅ 등록됨', 'ok');
+  resetForm();
 });
