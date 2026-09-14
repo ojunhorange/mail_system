@@ -565,12 +565,6 @@
     .tab-alert {
       color: var(--danger);
       font-weight: 800;
-      margin-left: 2px;
-    }
-
-    .tab-alert {
-      color: var(--danger);
-      font-weight: 800;
       margin-left: 4px;
     }
 
@@ -1465,10 +1459,12 @@
       if (!ids.length) return;
       if (!confirm(`선택한 ${ids.length}건의 우편을 배부하시겠습니까?`)) return;
 
+      let failed = 0;
       for (const id of ids) {
-        await fetch(`/api/mails/${id}`, { method: 'DELETE' });
+        const res = await fetch(`/api/mails/${id}`, { method: 'DELETE' }).catch(() => null);
+        if (res && res.ok) selectedMailIds.delete(id); else failed++;
       }
-      selectedMailIds.clear();
+      if (failed) alert(`${failed}건 배부 처리에 실패했습니다. (실패한 건은 체크 상태로 남아 있습니다)`);
       updateBulkBar();
       loadMails(document.getElementById('searchInput').value.trim());
     }
@@ -1511,7 +1507,9 @@
       const p = personIndex[id];
       if (!p) return;
       if (!confirm(`${p.name} 수신인과 해당 우편물을 모두 삭제하시겠습니까?`)) return;
-      await fetch(`/api/persons/${id}`, { method: 'DELETE' });
+      const res = await fetch(`/api/persons/${id}`, { method: 'DELETE' }).catch(() => null);
+      if (!res || !res.ok) { alert('삭제에 실패했습니다.'); return; }
+      personCache = [];
       loadPersons();
       loadMails(document.getElementById('searchInput').value.trim());
     }

@@ -247,13 +247,11 @@ def create_mail(body: MailCreate): #body는 아마 우편물 추가에서 입력
     conn = get_db()
     try:
         person_id = upsert_person(conn, name, building, unit, org)
-        conn.commit()
-
         cursor = conn.execute("""
             INSERT INTO mail (person_id, mail_type, size, sender, received_at)
             VALUES (?, ?, ?, ?, ?)
         """, (person_id, body.mail_type, body.size, body.sender, received))
-        conn.commit()
+        conn.commit()  # person 생성과 mail 등록을 한 트랜잭션으로
 
         #위에서 삽입한 mail의 id모름 -> sequential 증가 = last row의 id
         row = fetch_mail_row(conn, cursor.lastrowid)
