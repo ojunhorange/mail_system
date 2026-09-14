@@ -6,11 +6,14 @@ from typing import Optional
 import sqlite3
 import os
 import calendar
-from datetime import date, datetime
+from datetime import date
 
 app = FastAPI(title="우편물 관리 시스템")
 
-DB_PATH = "mail.db"
+# 실행 위치(CWD)와 무관하게 항상 main.py 옆의 DB/정적 파일을 쓴다
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "mail.db")
+STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 # ── DB 초기화 ──────────────────────────────────────────────
 def get_db():
@@ -502,17 +505,17 @@ PROFESSORS_SEED = [
 ]
 
 # ── 정적 파일 & 루트 ───────────────────────────────────────
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 NO_CACHE_HEADERS = {"Cache-Control": "no-store"}
 
 @app.get("/")
 def root():
-    return FileResponse("static/index.html", headers=NO_CACHE_HEADERS)
+    return FileResponse(os.path.join(STATIC_DIR, "index.html"), headers=NO_CACHE_HEADERS)
 
 @app.get("/professors")
 def professors_page():
-    return FileResponse("static/professors.html", headers=NO_CACHE_HEADERS)
+    return FileResponse(os.path.join(STATIC_DIR, "professors.html"), headers=NO_CACHE_HEADERS)
 
 @app.get("/api/professors")
 def get_professors():
