@@ -28,7 +28,7 @@ mail_system/
 
 ## 데이터 모델
 
-- `person(id, name, building, unit, org, location_key)` — 수신인 식별은 이름 + `location_key`(정규화된 위치 키)로 한다. `building`+`unit`(건물/호수) 또는 `org`(소속 단체) 중 하나만 채우고, 둘 다 비어 있으면 "위치 미상"(`location_key='unknown'`)으로 허용한다. CHECK 제약으로 `building`/`unit`은 항상 같이 있거나 같이 없어야 하고, `building`과 `org`를 동시에 채울 수 없다. `compute_location_key()`가 `addr:건물|호수` / `org:단체명` / `unknown` 형태로 키를 만들고, 우편 등록 시 이 키로 upsert한다.
+- `person(id, name, building, unit, org, location_key)` — 수신인 식별은 이름 + `location_key`(정규화된 위치 키)로 한다. `building`+`unit`(건물/호수) 또는 `org`(소속 단체) 중 **정확히 하나**를 채워야 한다 — API(`validate_location`)가 둘 다 비어 있으면 400으로 거부한다. `location_key='unknown'`("위치 미상")은 구버전 DB 마이그레이션에서 생긴 기존 행을 위해서만 남아 있고, 새로 만들어지지는 않는다 (프런트는 이런 행을 "위치 미상"으로 표시). CHECK 제약으로 `building`/`unit`은 항상 같이 있거나 같이 없어야 하고, `building`과 `org`를 동시에 채울 수 없다. `compute_location_key()`가 `addr:건물|호수` / `org:단체명` / `unknown` 형태로 키를 만들고, 우편 등록 시 이 키로 upsert한다.
   - 배경: 실제 우편물에는 건물/호수 대신 소속 연구실·단체명만 적힌 경우가 많아, 예전 스키마(`building`,`unit` 모두 NOT NULL)에서는 사용자가 건물칸에 단체명을, 호수칸에 `"-"` 를 넣는 편법을 쓰고 있었다. 서버는 구버전 DB를 발견하면 `migrate_old_person_schema()`가 이 패턴(`unit=='-'`)을 자동으로 `org`로 변환하며 시작 시 1회 마이그레이션한다.
 - `mail(id, person_id → person.id, mail_type CHECK(일반|등기), size CHECK(S|M|L), sender, received_at, created_at)` — 배분 완료 시 행을 DELETE (상태 컬럼 없이 완전 삭제).
 - `professor(id, name, box CHECK(6x5|12x5), row, col, UNIQUE(box,row,col))` — 교수 우편함 위치. 원래 `main.py`에 하드코딩된 파이썬 리스트(`PROFESSORS_SEED`, 82명)였으나 DB 테이블로 옮김. `seed_professors()`가 이 테이블이 비어 있을 때(최초 실행)만 `PROFESSORS_SEED`로 1회 채우고, 그 뒤로는 DB가 진실 소스 — `PROFESSORS_SEED` 리스트 자체는 다시 갱신되지 않는다. `init_db()`가 이 시딩 로직을 호출해야 해서, `init_db()` 호출문은 `PROFESSORS_SEED` 정의(파일 하단)보다 뒤, `main.py` 맨 끝에 있다(함수 정의는 위쪽에 있어도 무방 — 전역 이름은 호출 시점에 해석되므로 문제되는 건 호출 순서뿐).

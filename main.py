@@ -50,7 +50,8 @@ def _norm_loc(v):
     return None if v in ("", "-") else v
 
 def compute_location_key(building, unit, org):
-    """사람 식별용 정규화 키. 건물+호수 또는 소속 단체 중 있는 쪽으로 만들고, 둘 다 없으면 'unknown'."""
+    """사람 식별용 정규화 키. 건물+호수 또는 소속 단체 중 있는 쪽으로 만든다.
+    'unknown'은 구버전 마이그레이션 행에서만 나올 수 있다 (API는 validate_location에서 거부)."""
     if building and unit:
         return f"addr:{building}|{unit}"
     if org:
@@ -176,6 +177,8 @@ def validate_location(building, unit, org):
         raise HTTPException(status_code=400, detail="호수를 입력했으면 건물도 입력해야 합니다")
     if building and org:
         raise HTTPException(status_code=400, detail="건물/호수와 소속 단체는 동시에 입력할 수 없습니다")
+    if not building and not org:
+        raise HTTPException(status_code=400, detail="건물/호수 또는 소속 단체 중 하나는 입력해야 합니다")
     return building, unit, org
 
 # ── 폐기우편 판정 ─────────────────────────────────────────
