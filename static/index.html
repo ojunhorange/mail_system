@@ -99,7 +99,7 @@
     }
 
     main {
-      max-width: 900px;
+      max-width: 1000px;
       margin: 0 auto;
       padding: 24px 16px 150px;
     }
@@ -530,7 +530,16 @@
       margin-left: 4px;
     }
 
-    .sender-preview {
+    /* 발신자가 길어도 표가 옆으로 늘어나 "수정" 칸이 화면 밖으로 밀리지 않도록 폭 제한 + 말줄임
+       (전문은 title 툴팁과 수정 모달에서 확인) */
+    .sender-cell {
+      color: var(--muted);
+    }
+
+    /* td의 max-width는 테이블 자동 레이아웃에서 무시될 수 있어 안쪽 블록 요소에 건다 */
+    .sender-cell > span {
+      display: block;
+      max-width: 200px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1101,7 +1110,11 @@
         if (!seen.includes(s)) seen.push(s);
       });
       const text = seen.length <= 2 ? seen.join(', ') : `${seen.slice(0, 2).join(', ')} +${seen.length - 2}`;
-      return escapeHtml(text);
+      return { text: escapeHtml(text), title: escapeHtml(seen.join(', ')) };
+    }
+
+    function senderCell(sender) {
+      return `<td class="sender-cell" title="${escapeHtml(sender)}"><span>${escapeHtml(sender) || '—'}</span></td>`;
     }
 
     // 건물/호수 또는 소속 단체를 표 두 칸(건물칸, 호수칸)에 맞게 렌더링 (이스케이프된 HTML 반환)
@@ -1140,7 +1153,7 @@
           <td><span class="name-cell"><span class="row-caret placeholder"></span><strong>${name}</strong></span></td>
           <td>${loc.b}</td>
           <td>${loc.u}</td>
-          <td style="color:var(--muted)">${escapeHtml(m.sender) || '—'}</td>
+          ${senderCell(m.sender)}
           <td style="color:var(--muted)">${escapeHtml(m.received_at) || '—'}</td>
           <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="openEditMailModal(${m.id})">수정</button></td>
         </tr>`;
@@ -1150,6 +1163,7 @@
         const summaryHl = hasStale ? 'stale' : (hasHl ? 'highlight' : (isMatch ? 'search-match' : ''));
         const groupIds = g.mails.map(m => m.id);
         const allChecked = groupIds.every(id => selectedMailIds.has(id));
+        const preview = senderPreview(g.mails);
 
         const summaryRow = `
       <tr class="group-summary ${summaryHl}" onclick="toggleGroup('${g.key}')">
@@ -1159,7 +1173,7 @@
         <td><span class="name-cell"><span class="row-caret" id="caret-${g.key}"><svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></span><strong>${name}</strong><span class="group-count">(${g.mails.length})</span></span></td>
         <td>${loc.b}</td>
         <td>${loc.u}</td>
-        <td colspan="2" class="sender-preview" style="color:var(--muted)">${senderPreview(g.mails)}</td>
+        <td colspan="2" class="sender-cell" title="${preview.title}"><span>${preview.text}</span></td>
         <td></td>
       </tr>`;
 
@@ -1169,7 +1183,7 @@
               onchange="toggleMailSelect(${m.id}, this.checked)"></td>
         <td></td>
         <td colspan="3" style="color:var(--muted); padding-left:28px">└</td>
-        <td style="color:var(--muted)">${escapeHtml(m.sender) || '—'}</td>
+        ${senderCell(m.sender)}
         <td style="color:var(--muted)">${escapeHtml(m.received_at) || '—'}</td>
         <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="event.stopPropagation(); openEditMailModal(${m.id})">수정</button></td>
       </tr>`).join('');
