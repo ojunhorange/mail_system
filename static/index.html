@@ -1049,8 +1049,11 @@
       mailIndex = {};
       [...(data['일반'] || []), ...(data['등기'] || [])].forEach(m => { mailIndex[m.id] = m; });
 
-      // 더 이상 존재하지 않는 우편물의 선택 상태는 제거
+      // 더 이상 존재하지 않는 우편물의 선택 상태·그룹 펼침 상태는 제거
       selectedMailIds.forEach(id => { if (!mailIndex[id]) selectedMailIds.delete(id); });
+      const liveIdents = new Set(Object.values(mailIndex).map(groupIdent));
+      openGroups.forEach(ident => { if (!liveIdents.has(ident)) openGroups.delete(ident); });
+      groupIdentByKey = {};
 
       renderTable('tbody-일반', data['일반'] || [], search);
       renderTable('tbody-등기', data['등기'] || [], search);
@@ -1084,13 +1087,19 @@
       }
     }
     // ── 그룹화 헬퍼 (person + size 단위) ─────────────────────
-    // 그룹 key는 셀렉터/ID/onclick에 쓰이므로 이름 문자열 대신 "{tbodyId}-g{순번}" 형태로 만든다
+    // ident: 그룹의 내용 식별자(재렌더 후에도 같은 그룹을 가리킴) — 펼침 상태 보관용
+    // key:   셀렉터/ID/onclick용 "{tbodyId}-g{순번}" (이름 문자열을 DOM 식별자로 쓰지 않기 위함)
+    function groupIdent(r) {
+      return `${r.name}__${r.building || ''}__${r.unit || ''}__${r.org || ''}__${r.size}`;
+    }
+
     function groupRows(rows, keyPrefix) {
       const groups = {};
       rows.forEach(r => {
-        const ident = `${r.name}__${r.building || ''}__${r.unit || ''}__${r.org || ''}__${r.size}`;
+        const ident = groupIdent(r);
         if (!groups[ident]) {
           groups[ident] = {
+            ident,
             key: `${keyPrefix}-g${Object.keys(groups).length}`,
             name: r.name, building: r.building, unit: r.unit, org: r.org, size: r.size,
             mails: []
@@ -1100,6 +1109,9 @@
       });
       return Object.values(groups);
     }
+
+    let openGroups = new Set();   // 펼쳐둔 그룹의 ident (재렌더 후 복원용)
+    let groupIdentByKey = {};     // DOM key → ident
 
     // 묶음(그룹)이 접혀 있을 때도 누가 보냈는지 한눈에 보이도록 발신자 미리보기 생성
     // (중복 발신자는 한 번만, 2명 넘으면 "+N" 표시. 예: "OO서점, △△택배 +1")
@@ -1164,13 +1176,15 @@
         const groupIds = g.mails.map(m => m.id);
         const allChecked = groupIds.every(id => selectedMailIds.has(id));
         const preview = senderPreview(g.mails);
+        const isOpen = openGroups.has(g.ident);
+        groupIdentByKey[g.key] = g.ident;
 
         const summaryRow = `
       <tr class="group-summary ${summaryHl}" onclick="toggleGroup('${g.key}')">
         <td class="check-cell" onclick="toggleCellCheckbox(event, this)"><input type="checkbox" class="mail-check" data-group="${g.key}" ${allChecked ? 'checked' : ''}
               onchange="toggleGroupSelect('${g.key}', [${groupIds.join(',')}], this.checked)"></td>
         <td><span class="badge badge-${g.size}">${g.size}</span></td>
-        <td><span class="name-cell"><span class="row-caret" id="caret-${g.key}"><svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></span><strong>${name}</strong><span class="group-count">(${g.mails.length})</span></span></td>
+        <td><span class="name-cell"><span class="row-caret${isOpen ? ' open' : ''}" id="caret-${g.key}"><svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></span><strong>${name}</strong><span class="group-count">(${g.mails.length})</span></span></td>
         <td>${loc.b}</td>
         <td>${loc.u}</td>
         <td colspan="2" class="sender-cell" title="${preview.title}"><span>${preview.text}</span></td>
@@ -1178,7 +1192,7 @@
       </tr>`;
 
         const detailRows = g.mails.map(m => `
-      <tr class="group-detail ${m.is_stale ? 'stale' : ''}" data-group="${g.key}" style="display:none" onclick="toggleRowCheckbox(event, this)">
+      <tr class="group-detail ${m.is_stale ? 'stale' : ''}" data-group="${g.key}" style="${isOpen ? '' : 'display:none'}" onclick="toggleRowCheckbox(event, this)">
         <td><input type="checkbox" class="mail-check" data-group-of="${g.key}" ${selectedMailIds.has(m.id) ? 'checked' : ''}
               onchange="toggleMailSelect(${m.id}, this.checked)"></td>
         <td></td>
@@ -1216,8 +1230,10 @@
     function toggleGroup(key) {
       const detailRows = document.querySelectorAll(`tr[data-group="${key}"]`);
       const caret = document.getElementById(`caret-${key}`);
-      const isOpen = detailRows[0] && detailRows[0].style.display !== 'none';
+      const ident = groupIdentByKey[key];
+      const isOpen = openGroups.has(ident);
 
+      if (isOpen) openGroups.delete(ident); else openGroups.add(ident);
       detailRows.forEach(row => {
         row.style.display = isOpen ? 'none' : '';
       });
