@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>교수님 우편함 위치</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+    <style>
+        :root {
+            --bg: #F7F6F3;
+            --surface: #FFFFFF;
+            --border: #E2DED8;
+            --text: #1A1917;
+            --muted: #7C7870;
+            --accent: #2D6BE4;
+            --hl: #FFF3CD;
+            --hl-border: #E6A817;
+            --radius: 8px;
+            --shadow: 0 1px 4px rgba(0, 0, 0, .08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header h1 {
+            font-size: 17px;
+            font-weight: 700;
+        }
+
+        header a {
+            font-size: 13px;
+            color: var(--accent);
+            text-decoration: none;
+            margin-left: auto;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 24px 16px 80px;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+        }
+
+        .search-bar input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 14px;
+            outline: none;
+        }
+
+        .search-bar input:focus {
+            border-color: var(--accent);
+        }
+
+        .search-bar button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: var(--radius);
+            background: var(--accent);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #result {
+            min-height: 20px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        h2 {
+            font-size: 14px;
+            font-weight: 700;
+            margin: 24px 0 10px;
+            color: var(--muted);
+        }
+
+        table {
+            border-collapse: collapse;
+        }
+
+        td {
+            position: relative;
+            width: 78px;
+            height: 50px;
+            border: 1px solid var(--border);
+            text-align: center;
+            vertical-align: middle;
+            font-size: 12.5px;
+            white-space: pre-wrap;
+            background: var(--surface);
+            border-radius: 4px;
+        }
+
+        td.highlight {
+            background: var(--hl);
+            border: 2px solid var(--hl-border);
+            font-weight: 700;
+        }
+
+        /* 칸에 마우스를 올리면 나타나는 수정 아이콘(터치 기기는 항상 표시) */
+        .cell-edit-btn {
+            position: absolute;
+            top: 1px;
+            right: 1px;
+            width: 15px;
+            height: 15px;
+            padding: 0;
+            border: none;
+            border-radius: 3px;
+            background: var(--surface);
+            color: var(--muted);
+            font-size: 9px;
+            line-height: 15px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity .1s;
+        }
+
+        td:hover .cell-edit-btn,
+        td:focus-within .cell-edit-btn {
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            .cell-edit-btn {
+                opacity: 1;
+            }
+        }
+
+        .result-edit-btn {
+            margin-left: 8px;
+            padding: 3px 10px;
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            background: var(--surface);
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>📍 교수님 우편함 위치</h1>
+        <a href="/">← 우편물 관리로 돌아가기</a>
+    </header>
+
+    <main>
+        <div class="search-bar">
+            <input type="text" id="profName" placeholder="교수님 성함 입력 후 Enter">
+            <button onclick="searchProfessor()">검색</button>
+        </div>
+        <p id="result"></p>
+        <p style="font-size:12px; color:var(--muted); margin:-8px 0 16px;">
+            칸에 마우스를 올려 ✎(빈 칸은 ＋)를 클릭하거나 더블클릭하면 성함을 수정·추가할 수 있습니다.
+        </p>
+
+        <h2>6×5 사물함</h2>
+        <table id="mailbox6x5"></table>
+
+        <h2>12×5 사물함</h2>
+        <table id="mailbox12x5"></table>
+    </main>
+
+    <script>
+        let professors = [];
+
+        function escapeHtml(str) {
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        async function loadProfessors() {
+            const res = await fetch('/api/professors');
+            professors = await res.json();
+            createTable('mailbox6x5', 5, 6);
+            createTable('mailbox12x5', 5, 12);
+            renderTables();
+        }
+
+        function createTable(id, rows, cols) {
+            const table = document.getElementById(id);
+            table.innerHTML = '';
+            const box = id === 'mailbox6x5' ? '6x5' : '12x5';
+            for (let r = 0; r < rows; r++) {
+                const tr = document.createElement('tr');
+                for (let c = 0; c < cols; c++) {
+                    const td = document.createElement('td');
+                    td.id = `${id}-${r}-${c}`;
+                    td.dataset.box = box;
+                    td.dataset.row = r;
+                    td.dataset.col = c;
+                    tr.appendChild(td);
+                }
+                table.appendChild(tr);
+            }
+        }
+
+        function renderTables() {
+            document.querySelectorAll('td').forEach(td => {
+                td.innerHTML = '';
+                td.removeAttribute('data-prof-id');
+                td.classList.remove('highlight');
+            });
+            professors.forEach(p => {
+                const tableId = p.box === '6x5' ? 'mailbox6x5' : 'mailbox12x5';
+                const cell = document.getElementById(`${tableId}-${p.row}-${p.col}`);
+                if (!cell) return;
+                cell.dataset.profId = p.id;
+                cell.innerHTML = `${escapeHtml(p.name)}<button class="cell-edit-btn" title="이름 수정" onclick="event.stopPropagation(); renameProfessor(${p.id})">✎</button>`;
+            });
+            // 아직 교수님이 배정되지 않은 빈 칸에도 추가 버튼을 달아준다
+            document.querySelectorAll('td:not([data-prof-id])').forEach(td => {
+                td.innerHTML = `<button class="cell-edit-btn" title="새 교수님 추가" onclick="event.stopPropagation(); addProfessor(this)">＋</button>`;
+            });
+        }
+
+        // ── 성함 수정(✎ 클릭 또는 더블클릭) ──────────────────────
+        async function renameProfessor(id) {
+            const p = professors.find(x => x.id === id);
+            if (!p) return;
+            const newName = prompt('교수님 성함을 입력하세요.', p.name);
+            if (newName === null) return; // 취소
+            const trimmed = newName.trim();
+            if (!trimmed || trimmed === p.name) return;
+
+            const res = await fetch(`/api/professors/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: trimmed, box: p.box, row: p.row, col: p.col })
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                alert(err.detail || '수정에 실패했습니다.');
+                return;
+            }
+            await loadProfessors();
+        }
+
+        // ── 빈 칸에 새 교수님 추가(＋ 클릭 또는 빈 칸 더블클릭) ──────
+        async function addProfessor(el) {
+            const td = el.closest('td');
+            if (!td) return;
+            const box = td.dataset.box;
+            const row = Number(td.dataset.row);
+            const col = Number(td.dataset.col);
+
+            const name = prompt('새로 추가할 교수님 성함을 입력하세요.');
+            if (name === null) return; // 취소
+            const trimmed = name.trim();
+            if (!trimmed) return;
+
+            const res = await fetch('/api/professors', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: trimmed, box, row, col })
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                alert(err.detail || '추가에 실패했습니다.');
+                return;
+            }
+            await loadProfessors();
+        }
+
+        function handleGridDblClick(e) {
+            if (e.target.closest('.cell-edit-btn')) return;
+            const td = e.target.closest('td');
+            if (!td) return;
+            if (td.dataset.profId) {
+                renameProfessor(Number(td.dataset.profId));
+            } else {
+                addProfessor(td);
+            }
+        }
+
+        function searchProfessor() {
+            document.querySelectorAll('td.highlight').forEach(td => td.classList.remove('highlight'));
+            const name = document.getElementById('profName').value.trim();
+            const resultEl = document.getElementById('result');
+
+            if (!name) { resultEl.textContent = '검색할 교수님 성함을 입력하세요.'; return; }
+
+            const prof = professors.find(p => p.name.replace('\n', '') === name);
+            if (prof) {
+                const tableId = prof.box === '6x5' ? 'mailbox6x5' : 'mailbox12x5';
+                const cell = document.getElementById(`${tableId}-${prof.row}-${prof.col}`);
+                if (cell) cell.classList.add('highlight');
+                resultEl.innerHTML = `[${escapeHtml(prof.name)}] 위치를 찾았습니다.` +
+                    `<button class="result-edit-btn" onclick="renameProfessor(${prof.id})">✎ 이름 수정</button>`;
+                cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+                resultEl.textContent = `'${name}' 교수님은 존재하지 않습니다.`;
+            }
+        }
+
+        document.getElementById('profName').addEventListener('keyup', e => {
+            if (e.key === 'Enter') searchProfessor();
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('mailbox6x5').addEventListener('dblclick', handleGridDblClick);
+            document.getElementById('mailbox12x5').addEventListener('dblclick', handleGridDblClick);
+            loadProfessors();
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+mail.db
+mail.db.bak*
+mail_exten.zip

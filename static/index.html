@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>우편물 관리</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <style>
+    /* ── 토큰 ── */
+    :root {
+      --bg: #F7F6F3;
+      --surface: #FFFFFF;
+      --border: #E2DED8;
+      --text: #1A1917;
+      --muted: #7C7870;
+      --accent: #2D6BE4;
+      --accent-lt: #EBF1FC;
+      --hl: #FFF3CD;
+      --hl-border: #E6A817;
+      --danger: #D94F3D;
+      --s-color: #2D6BE4;
+      --m-color: #7C3AED;
+      --l-color: #D94F3D;
+      --radius: 8px;
+      --shadow: 0 1px 4px rgba(0, 0, 0, .08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── 레이아웃 ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -.3px;
+    }
+
+    .search-wrap {
+      margin-left: auto;
+      position: relative;
+    }
+
+    .search-wrap input {
+      width: 220px;
+      padding: 7px 36px 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      font-size: 13px;
+      background: var(--bg);
+      outline: none;
+      transition: border .15s;
+    }
+
+    .search-wrap input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-wrap .ico {
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-wrap .ico svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--muted);
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 120px;
+    }
+
+    /* ── 탭 + 검색창 (한 행, 같은 높이) ── */
+    .tabs-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+    }
+
+    .tab {
+      padding: 10px 20px;
+      border: none;
+      background: none;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: color .15s, border-color .15s;
+    }
+
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* ── 검색 결과 섹션 헤더 ── */
+    .section-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: var(--muted);
+      margin: 20px 0 8px;
+    }
+
+    /* ── 테이블 ── */
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      overflow-x: auto;
+      box-shadow: var(--shadow);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    thead th {
+      background: var(--bg);
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .5px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+
+    tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: var(--bg);
+    }
+
+    tbody td {
+      padding: 11px 14px;
+      white-space: nowrap;
+    }
+
+    /* 하이라이트 */
+    tbody tr.highlight {
+      background: var(--hl);
+    }
+
+    tbody tr.highlight td:first-child {
+      border-left: 3px solid var(--hl-border);
+      padding-left: 11px;
+    }
+
+    /* 크기 뱃지 */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .3px;
+    }
+
+    .badge-S {
+      background: #EBF1FC;
+      color: var(--s-color);
+    }
+
+    .badge-M {
+      background: #F0EBFF;
+      color: var(--m-color);
+    }
+
+    .badge-L {
+      background: #FDECEA;
+      color: var(--l-color);
+    }
+
+    /* 종류 뱃지 */
+    .type-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .type-일반 {
+      background: #F0F4F8;
+      color: #4A5568;
+    }
+
+    .type-등기 {
+      background: #FFF0E6;
+      color: #C05621;
+    }
+
+    /* 삭제 버튼 */
+    .del-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 11px;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .del-btn:hover {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .del-btn + .del-btn {
+      margin-left: 6px;
+    }
+
+    /* 수정 버튼: 평소엔 숨겨두고 행에 마우스를 올리거나 포커스가 있을 때만 노출 */
+    .mail-edit-btn {
+      opacity: 0;
+      transition: opacity .12s;
+    }
+
+    tr:hover .mail-edit-btn,
+    tr:focus-within .mail-edit-btn {
+      opacity: 1;
+    }
+
+    @media (hover: none) {
+      /* 터치 기기에는 호버가 없으므로 항상 노출 */
+      .mail-edit-btn {
+        opacity: 1;
+      }
+    }
+
+    #panel-일반우편 thead th:first-child,
+    #panel-등기우편 thead th:first-child {
+      width: 1%;
+      white-space: nowrap;
+    }
+
+    input.mail-check {
+      cursor: pointer;
+    }
+
+    .check-cell {
+      cursor: pointer;
+    }
+
+    #tbody-일반 tr,
+    #tbody-등기 tr {
+      cursor: pointer;
+    }
+
+    .edit-btn:hover {
+      border-color: #1A7F55;
+      color: #1A7F55;
+    }
+
+    /* 빈 상태 */
+    .empty {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* ── 하단 버튼 영역 ── */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .btn {
+      padding: 10px 22px;
+      border-radius: var(--radius);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: opacity .15s, transform .1s;
+    }
+
+    .btn:active {
+      transform: scale(.97);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      opacity: .88;
+    }
+
+    .btn-success {
+      background: #1A7F55;
+      color: #fff;
+    }
+
+    .btn-success:hover {
+      opacity: .88;
+    }
+
+    .btn-success:disabled {
+      background: var(--border);
+      color: var(--muted);
+      cursor: default;
+    }
+
+    /* ── 모달 ── */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, .35);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 28px 28px 24px;
+      width: min(480px, 92vw);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .18);
+    }
+
+    .modal h2 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .form-full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input[type=text],
+    input[type=date],
+    select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 13.5px;
+      background: var(--bg);
+      outline: none;
+      transition: border .15s;
+    }
+
+    input:focus,
+    select:focus {
+      border-color: var(--accent);
+      background: #fff;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 20px;
+    }
+
+    .btn-cancel {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-cancel:hover {
+      background: var(--border);
+    }
+
+    /* 확인 모달 */
+    .confirm-modal {
+      max-width: 340px;
+    }
+
+    .confirm-modal p {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* ── 카운터 ── */
+    .count-badge {
+      background: var(--accent-lt);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+      margin-left: 6px;
+    }
+
+    .hl-count {
+      background: var(--hl);
+      color: #8a6400;
+      border: 1px solid var(--hl-border);
+    }
+
+    tr.group-summary {
+      cursor: pointer;
+    }
+
+    tr.group-summary:hover {
+      background: var(--bg);
+    }
+
+    tr.group-detail td {
+      background: #FAFAF8;
+    }
+
+    /* 그룹 펼침/접힘 캐럿 — 그룹 행이든 단건 행이든 항상 같은 폭을 차지해서
+       이름 시작 위치가 행마다 어긋나지 않도록 함(단건 행은 .placeholder로 빈 자리만 예약) */
+    .row-caret {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 14px;
+      height: 14px;
+      margin-right: 5px;
+      flex-shrink: 0;
+      transition: transform .15s ease;
+    }
+
+    .row-caret svg {
+      width: 10px;
+      height: 10px;
+      stroke: var(--muted);
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .row-caret.open {
+      transform: rotate(90deg);
+    }
+
+    td .name-cell {
+      display: flex;
+      align-items: center;
+    }
+
+    .group-count {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 12px;
+      margin-left: 4px;
+    }
+
+    .sender-preview {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    tr.search-match {
+      background: var(--accent-lt);
+    }
+
+    tr.search-match td:first-child {
+      border-left: 3px solid var(--accent);
+      padding-left: 11px;
+    }
+
+    .tab-alert {
+      color: var(--danger);
+      font-weight: 800;
+      margin-left: 2px;
+    }
+
+    .tab-alert {
+      color: var(--danger);
+      font-weight: 800;
+      margin-left: 4px;
+    }
+
+    .suggest-box {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 10;
+      margin-top: 4px;
+    }
+
+    .suggest-item {
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13.5px;
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+
+    .suggest-item:hover {
+      background: var(--bg);
+    }
+
+    .suggest-item .s-name {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .suggest-item .s-loc {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    #tbody-person td:last-child,
+    #panel-수신인 thead th:last-child {
+      width: 1%;
+      white-space: nowrap;
+    }
+
+    .nav-link {
+      margin-left: auto;
+      font-size: 13px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .nav-link:hover {
+      text-decoration: underline;
+    }
+
+    .loc-fields-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .loc-mode-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 3px;
+    }
+
+    .loc-mode-btn {
+      border: none;
+      background: none;
+      padding: 5px 14px;
+      border-radius: 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .loc-mode-btn.active {
+      background: var(--surface);
+      color: var(--accent);
+      box-shadow: var(--shadow);
+    }
+
+    .org-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-lt);
+      border-radius: 4px;
+      padding: 1px 5px;
+      margin-right: 5px;
+      letter-spacing: .2px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <h1>📬 우편물 관리</h1>
+    <a href="/professors" class="nav-link">교수님 우편함 위치 →</a>
+  </header>
+
+  <main>
+    <!-- 일반/등기/수신인 탭 + 이름 검색 (같은 높이의 한 행) -->
+    <div class="tabs-row">
+      <div class="tabs" id="tabsEl">
+        <button class="tab active" data-tab="일반우편">일반우편 <span class="count-badge" id="cnt-일반">0</span></button>
+        <button class="tab" data-tab="등기우편">등기우편 <span class="count-badge" id="cnt-등기">0</span></button>
+        <button class="tab" data-tab="수신인" id="tab-person">수신인 <span class="count-badge" id="cnt-person">0</span></button>
+      </div>
+      <div class="search-wrap">
+        <span class="ico"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="7" />
+            <line x1="16.5" y1="16.5" x2="22" y2="22" />
+          </svg></span>
+        <input type="text" id="searchInput" placeholder="이름으로 검색…">
+      </div>
+    </div>
+
+    <!-- 일반 탭 패널 -->
+    <div id="panel-일반우편">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>크기</th>
+              <th>이름</th>
+              <th>건물</th>
+              <th>호수</th>
+              <th>발신</th>
+              <th>수령일</th>
+              <th>수정</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-일반"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 등기 탭 패널 -->
+    <div id="panel-등기우편" style="display:none">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>크기</th>
+              <th>이름</th>
+              <th>건물</th>
+              <th>호수</th>
+              <th>발신</th>
+              <th>수령일</th>
+              <th>수정</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-등기"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 수신인 목록 패널 -->
+    <div id="panel-수신인" style="display:none">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>이름</th>
+              <th>건물</th>
+              <th>호수</th>
+              <th>보유 우편</th>
+              <th>수정/삭제</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-person"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div class="bottom-bar">
+    <button class="btn btn-primary" onclick="openAddModal()">+ 우편물 등록</button>
+    <button class="btn btn-success" id="bulkDistributeBtn" onclick="bulkDistribute()" disabled>
+      📮 배부완료 <span class="count-badge" id="bulkCount" style="display:none"></span>
+    </button>
+    <button class="btn btn-success" id="doneBtn" onclick="openConfirm()" disabled>
+      ✅ 분류 완료 <span class="count-badge hl-count" id="hlCount" style="display:none"></span>
+    </button>
+  </div>
+
+  <!-- ── 등록 모달 ── -->
+  <div class="modal-backdrop" id="addModal">
+    <div class="modal">
+      <h2>우편물 등록</h2>
+      <div class="form-grid">
+        <div class="form-full" style="position:relative">
+          <label>수신인 이름 *</label>
+          <input type="text" id="f-name" placeholder="홍길동" autocomplete="off">
+          <div id="person-suggest" class="suggest-box" style="display:none"></div>
+        </div>
+        <div class="form-full loc-mode">
+          <label>위치 *</label>
+          <div class="loc-mode-tabs">
+            <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setLocMode('addr')">건물/호수</button>
+            <button type="button" class="loc-mode-btn" data-mode="org" onclick="setLocMode('org')">소속 단체</button>
+          </div>
+        </div>
+        <div id="loc-fields-addr" class="form-full loc-fields-row">
+          <div>
+            <label>건물 *</label>
+            <select id="f-building">
+              <option value="우정정보관">우정정보관</option>
+              <option value="과학도서관">과학도서관</option>
+              <option value="정운오IT교양관">정운오IT교양관</option>
+              <option value="미래융합기술관">미래융합기술관</option>
+              <option value="애기능생활관">애기능생활관</option>
+              <option value="__custom__"> 기타(직접입력)</option>
+            </select>
+            <input type="text" id="f-building-custom" placeholder="건물명 입력" style="display:none; margin-top:6px;">
+          </div>
+          <div>
+            <label>호수 *</label>
+            <input type="text" id="f-unit" placeholder="101호">
+          </div>
+        </div>
+        <div id="loc-fields-org" class="form-full" style="display:none">
+          <label>소속 단체 *</label>
+          <input type="text" id="f-org" placeholder="예: 임베디드컴퓨팅 연구실">
+        </div>
+        <div>
+          <label>종류 *</label>
+          <select id="f-type">
+            <option value="일반">일반우편</option>
+            <option value="등기">등기우편</option>
+          </select>
+        </div>
+        <div>
+          <label>크기 *</label>
+          <select id="f-size">
+            <option value="S">S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+          </select>
+        </div>
+        <div class="form-full">
+          <label>발신자 (선택)</label>
+          <input type="text" id="f-sender" placeholder="국민은행">
+        </div>
+        <div class="form-full">
+          <label>수령일</label>
+          <input type="date" id="f-date">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeAddModal()">취소</button>
+        <button class="btn btn-primary" onclick="submitMail()">등록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 우편물 수정 모달 ── -->
+  <div class="modal-backdrop" id="editMailModal">
+    <div class="modal">
+      <h2>우편물 정보 수정</h2>
+      <input type="hidden" id="em-id">
+      <div class="form-grid">
+        <div class="form-full" style="position:relative">
+          <label>수신인 이름 *</label>
+          <input type="text" id="em-name" autocomplete="off">
+        </div>
+        <div class="form-full loc-mode">
+          <label>위치 *</label>
+          <div class="loc-mode-tabs">
+            <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setEmLocMode('addr')">건물/호수</button>
+            <button type="button" class="loc-mode-btn" data-mode="org" onclick="setEmLocMode('org')">소속 단체</button>
+          </div>
+        </div>
+        <div id="em-loc-fields-addr" class="form-full loc-fields-row">
+          <div>
+            <label>건물 *</label>
+            <select id="em-building">
+              <option value="우정정보관">우정정보관</option>
+              <option value="과학도서관">과학도서관</option>
+              <option value="정운오IT교양관">정운오IT교양관</option>
+              <option value="미래융합기술관">미래융합기술관</option>
+              <option value="애기능생활관">애기능생활관</option>
+              <option value="__custom__"> 기타(직접입력)</option>
+            </select>
+            <input type="text" id="em-building-custom" placeholder="건물명 입력" style="display:none; margin-top:6px;">
+          </div>
+          <div>
+            <label>호수 *</label>
+            <input type="text" id="em-unit">
+          </div>
+        </div>
+        <div id="em-loc-fields-org" class="form-full" style="display:none">
+          <label>소속 단체 *</label>
+          <input type="text" id="em-org">
+        </div>
+        <div>
+          <label>종류 *</label>
+          <select id="em-type">
+            <option value="일반">일반우편</option>
+            <option value="등기">등기우편</option>
+          </select>
+        </div>
+        <div>
+          <label>크기 *</label>
+          <select id="em-size">
+            <option value="S">S</option>
+            <option value="M">M</option>
+            <option value="L">L</option>
+          </select>
+        </div>
+        <div class="form-full">
+          <label>발신자 (선택)</label>
+          <input type="text" id="em-sender">
+        </div>
+        <div class="form-full">
+          <label>수령일</label>
+          <input type="date" id="em-date">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeEditMailModal()">취소</button>
+        <button class="btn btn-primary" onclick="submitEditMail()">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 수신인 수정 모달 -->
+  <div class="modal-backdrop" id="editPersonModal">
+    <div class="modal">
+      <h2>수신인 정보 수정</h2>
+      <input type="hidden" id="ep-id">
+      <div class="form-grid">
+        <div class="form-full">
+          <label>이름 *</label>
+          <input type="text" id="ep-name">
+        </div>
+        <div class="form-full loc-mode">
+          <label>위치 *</label>
+          <div class="loc-mode-tabs">
+            <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setEpLocMode('addr')">건물/호수</button>
+            <button type="button" class="loc-mode-btn" data-mode="org" onclick="setEpLocMode('org')">소속 단체</button>
+          </div>
+        </div>
+        <div id="ep-loc-fields-addr" class="form-full loc-fields-row">
+          <div>
+            <label>건물 *</label>
+            <input type="text" id="ep-building">
+          </div>
+          <div>
+            <label>호수 *</label>
+            <input type="text" id="ep-unit">
+          </div>
+        </div>
+        <div id="ep-loc-fields-org" class="form-full" style="display:none">
+          <label>소속 단체 *</label>
+          <input type="text" id="ep-org">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeEditPersonModal()">취소</button>
+        <button class="btn btn-primary" onclick="submitEditPerson()">저장</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ── 분류 완료 확인 모달 ── -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal confirm-modal">
+      <h2>분류 완료</h2>
+      <p>우편물의 하이라이트를 모두 해제합니다.<br>계속하시겠습니까?</p>
+      <div class="modal-actions">
+        <button class="btn btn-cancel" onclick="closeConfirm()">취소</button>
+        <button class="btn btn-success" onclick="clearHighlights()">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── 상태 ────────────────────────────────────────────────
+    // 하이라이트(분류 전 표시)는 서버의 mail.is_new 값을 그대로 따른다 (분류 완료 시 서버에서 일괄 해제)
+    let selectedMailIds = new Set(); // 배부완료 대상으로 체크한 mail.id
+    let activeTab = '일반우편';
+    let personCache = [];
+
+    // ── 초기화 ──────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', () => {
+      // 오늘 날짜 기본값
+      document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+      loadMails();
+      loadPersons();
+
+      // 익스텐션 등 다른 경로로 등록된 우편도 새로고침 없이 보이도록,
+      // 이 탭으로 돌아올 때마다 갱신 (상시 폴링은 하루에 한 번 몰아서 등록하는
+      // 사용 패턴에 안 맞고 자원 낭비라 뺌)
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          loadMails(document.getElementById('searchInput').value.trim());
+        }
+      });
+
+      //기타 건물 입력 시 칸 보이게
+      document.getElementById('f-building').addEventListener('change', e => {
+        document.getElementById('f-building-custom').style.display =
+          e.target.value === '__custom__' ? '' : 'none';
+      });
+      document.getElementById('em-building').addEventListener('change', e => {
+        document.getElementById('em-building-custom').style.display =
+          e.target.value === '__custom__' ? '' : 'none';
+      });
+
+      // 탭 클릭
+      document.querySelectorAll('.tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+          btn.classList.add('active');
+          document.getElementById('panel-일반우편').style.display = activeTab === '일반우편' ? '' : 'none';
+          document.getElementById('panel-등기우편').style.display = activeTab === '등기우편' ? '' : 'none';
+          document.getElementById('panel-수신인').style.display = activeTab === '수신인' ? '' : 'none';
+          if (activeTab === '수신인') loadPersons();
+        });
+      });
+
+      // 검색
+      let debounce;
+      document.getElementById('searchInput').addEventListener('input', e => {
+        clearTimeout(debounce);
+        debounce = setTimeout(() => loadMails(e.target.value.trim()), 250);
+      });
+
+      let personCache = [];
+
+      // f-name 입력 이벤트
+      let nameDebounce;
+      document.getElementById('f-name').addEventListener('input', e => {
+        clearTimeout(nameDebounce);
+        const kw = e.target.value.trim();
+        nameDebounce = setTimeout(() => showPersonSuggest(kw), 200);
+      });
+
+      // 바깥 클릭 시 드롭다운 닫기
+      document.addEventListener('click', e => {
+        if (!e.target.closest('#f-name') && !e.target.closest('#person-suggest')) {
+          document.getElementById('person-suggest').style.display = 'none';
+        }
+      });
+
+    });
+
+    // ── 데이터 로드 ─────────────────────────────────────────
+    let mailIndex = {};   // id → mail row 캐시 (수정 모달에서 조회용)
+
+    async function loadMails(search = '') {
+      const res = await fetch('/api/mails');
+      const data = await res.json();
+
+      mailIndex = {};
+      [...(data['일반'] || []), ...(data['등기'] || [])].forEach(m => { mailIndex[m.id] = m; });
+
+      // 더 이상 존재하지 않는 우편물의 선택 상태는 제거
+      selectedMailIds.forEach(id => { if (!mailIndex[id]) selectedMailIds.delete(id); });
+
+      renderTable('tbody-일반', data['일반'] || [], search);
+      renderTable('tbody-등기', data['등기'] || [], search);
+      document.getElementById('cnt-일반').textContent = (data['일반'] || []).length;
+      document.getElementById('cnt-등기').textContent = (data['등기'] || []).length;
+
+      updateTabAlert('일반우편', data['일반'] || [], search);
+      updateTabAlert('등기우편', data['등기'] || [], search);
+
+      updateHlButton();
+      updateBulkBar();
+    }
+
+    function updateTabAlert(tabName, rows, search) {
+      const tabBtn = document.querySelector(`.tab[data-tab="${tabName}"]`);
+      if (!tabBtn) return;
+
+      const existing = tabBtn.querySelector('.tab-alert');
+      if (existing) existing.remove();
+
+      if (!search) return;
+
+      const kw = search.trim().toLowerCase();
+      const hasMatch = rows.some(r => r.name.toLowerCase().includes(kw));
+
+      if (hasMatch) {
+        const alertSpan = document.createElement('span');
+        alertSpan.className = 'tab-alert';
+        alertSpan.textContent = '!';
+        tabBtn.appendChild(alertSpan);
+      }
+    }
+    // ── 그룹화 헬퍼 (person + size 단위) ─────────────────────
+    function groupRows(rows) {
+      const groups = {};
+      rows.forEach(r => {
+        const key = `${r.name}__${r.building || ''}__${r.unit || ''}__${r.org || ''}__${r.size}`;
+        if (!groups[key]) {
+          groups[key] = {
+            key, name: r.name, building: r.building, unit: r.unit, org: r.org, size: r.size,
+            mails: []
+          };
+        }
+        groups[key].mails.push(r);
+      });
+      return Object.values(groups);
+    }
+
+    // 묶음(그룹)이 접혀 있을 때도 누가 보냈는지 한눈에 보이도록 발신자 미리보기 생성
+    // (중복 발신자는 한 번만, 2명 넘으면 "+N" 표시. 예: "OO서점, △△택배 +1")
+    function senderPreview(mails) {
+      const seen = [];
+      mails.forEach(m => {
+        const s = m.sender || '발신 미상';
+        if (!seen.includes(s)) seen.push(s);
+      });
+      if (seen.length <= 2) return seen.join(', ');
+      return `${seen.slice(0, 2).join(', ')} +${seen.length - 2}`;
+    }
+
+    // 건물/호수 또는 소속 단체를 표 두 칸(건물칸, 호수칸)에 맞게 렌더링
+    function locCells(building, unit, org) {
+      if (building && unit) return { b: building, u: unit };
+      if (org) return { b: `<span class="org-tag">소속</span>${org}`, u: '' };
+      return { b: '<span style="color:var(--muted)">위치 미상</span>', u: '' };
+    }
+
+    function renderTable(tbodyId, rows, searchTerm = '') {
+      const tbody = document.getElementById(tbodyId);
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="8"><div class="empty">우편물이 없습니다</div></td></tr>';
+        return;
+      }
+
+      const groups = groupRows(rows);
+      const kw = searchTerm.trim().toLowerCase();
+
+      tbody.innerHTML = groups.map(g => {
+        const isMatch = kw && g.name.toLowerCase().includes(kw);
+        const hasHl = g.mails.some(m => m.is_new);
+
+        const loc = locCells(g.building, g.unit, g.org);
+
+        if (g.mails.length === 1) {
+          const m = g.mails[0];
+          const hl = m.is_new ? 'highlight' : (isMatch ? 'search-match' : '');
+          const checked = selectedMailIds.has(m.id) ? 'checked' : '';
+          return `
+        <tr class="${hl}" data-id="${m.id}" onclick="toggleRowCheckbox(event, this)">
+          <td><input type="checkbox" class="mail-check" ${checked} onchange="toggleMailSelect(${m.id}, this.checked)"></td>
+          <td><span class="badge badge-${g.size}">${g.size}</span></td>
+          <td><span class="name-cell"><span class="row-caret placeholder"></span><strong>${g.name}</strong></span></td>
+          <td>${loc.b}</td>
+          <td>${loc.u}</td>
+          <td style="color:var(--muted)">${m.sender || '—'}</td>
+          <td style="color:var(--muted)">${m.received_at || '—'}</td>
+          <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="openEditMailModal(${m.id})">수정</button></td>
+        </tr>`;
+        }
+
+        const summaryHl = hasHl ? 'highlight' : (isMatch ? 'search-match' : '');
+        const groupIds = g.mails.map(m => m.id);
+        const allChecked = groupIds.every(id => selectedMailIds.has(id));
+
+        const summaryRow = `
+      <tr class="group-summary ${summaryHl}" onclick="toggleGroup('${g.key}')">
+        <td class="check-cell" onclick="toggleCellCheckbox(event, this)"><input type="checkbox" class="mail-check" data-group="${g.key}" ${allChecked ? 'checked' : ''}
+              onchange="toggleGroupSelect('${g.key}', [${groupIds.join(',')}], this.checked)"></td>
+        <td><span class="badge badge-${g.size}">${g.size}</span></td>
+        <td><span class="name-cell"><span class="row-caret" id="caret-${g.key}"><svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></span><strong>${g.name}</strong><span class="group-count">(${g.mails.length})</span></span></td>
+        <td>${loc.b}</td>
+        <td>${loc.u}</td>
+        <td colspan="2" class="sender-preview" style="color:var(--muted)">${senderPreview(g.mails)}</td>
+        <td></td>
+      </tr>`;
+
+        const detailRows = g.mails.map(m => `
+      <tr class="group-detail" data-group="${g.key}" style="display:none" onclick="toggleRowCheckbox(event, this)">
+        <td><input type="checkbox" class="mail-check" data-group-of="${g.key}" ${selectedMailIds.has(m.id) ? 'checked' : ''}
+              onchange="toggleMailSelect(${m.id}, this.checked)"></td>
+        <td></td>
+        <td colspan="3" style="color:var(--muted); padding-left:28px">└</td>
+        <td style="color:var(--muted)">${m.sender || '—'}</td>
+        <td style="color:var(--muted)">${m.received_at || '—'}</td>
+        <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="event.stopPropagation(); openEditMailModal(${m.id})">수정</button></td>
+      </tr>`).join('');
+
+        return summaryRow + detailRows;
+      }).join('');
+
+      // 그룹 일부만 선택된 경우 체크박스를 부분선택(indeterminate) 표시로
+      groups.filter(g => g.mails.length > 1).forEach(g => {
+        const ids = g.mails.map(m => m.id);
+        const box = tbody.querySelector(`input.mail-check[data-group="${g.key}"]`);
+        if (box) box.indeterminate = ids.some(id => selectedMailIds.has(id)) && !ids.every(id => selectedMailIds.has(id));
+      });
+    }
+
+    // ── 하이라이트 버튼 상태 ────────────────────────────────
+    function updateHlButton() {
+      const cnt = Object.values(mailIndex).filter(m => m.is_new).length;
+      const btn = document.getElementById('doneBtn');
+      const badge = document.getElementById('hlCount');
+      btn.disabled = cnt === 0;
+      if (cnt > 0) {
+        badge.textContent = cnt;
+        badge.style.display = '';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+    // ── 그룹 펼침/접힘 ────────────────────────────────────────
+    function toggleGroup(key) {
+      const detailRows = document.querySelectorAll(`tr[data-group="${key}"]`);
+      const caret = document.getElementById(`caret-${key}`);
+      const isOpen = detailRows[0] && detailRows[0].style.display !== 'none';
+
+      detailRows.forEach(row => {
+        row.style.display = isOpen ? 'none' : '';
+      });
+      if (caret) caret.classList.toggle('open', !isOpen);
+    }
+
+    // ── 등록 모달 ───────────────────────────────────────────
+    let addLocMode = 'addr';
+    function setLocMode(mode) {
+      addLocMode = mode;
+      document.querySelectorAll('#addModal .loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      document.getElementById('loc-fields-addr').style.display = mode === 'addr' ? '' : 'none';
+      document.getElementById('loc-fields-org').style.display = mode === 'org' ? '' : 'none';
+    }
+
+    function openAddModal() {
+      resetAddForm();
+      document.getElementById('addModal').classList.add('open');
+      document.getElementById('f-name').focus();
+    }
+    function closeAddModal() {
+      document.getElementById('addModal').classList.remove('open');
+    }
+
+    async function submitMail() {
+      const name = document.getElementById('f-name').value.trim();
+      let building = '', unit = '', org = '';
+      if (addLocMode === 'addr') {
+        const buildingSelect = document.getElementById('f-building').value;
+        building = buildingSelect === '__custom__'
+          ? document.getElementById('f-building-custom').value.trim()
+          : buildingSelect;
+        unit = document.getElementById('f-unit').value.trim();
+      } else {
+        org = document.getElementById('f-org').value.trim();
+      }
+      const mailType = document.getElementById('f-type').value;
+      const size = document.getElementById('f-size').value;
+      const sender = document.getElementById('f-sender').value.trim();
+      const date = document.getElementById('f-date').value;
+
+      if (!name) { alert('이름은 필수입니다.'); return; }
+      if (addLocMode === 'addr' && (!building || !unit)) {
+        alert('건물, 호수는 필수입니다.');
+        return;
+      }
+      if (addLocMode === 'org' && !org) {
+        alert('소속 단체는 필수입니다.');
+        return;
+      }
+
+      const res = await fetch('/api/mails', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, building, unit, org, mail_type: mailType, size, sender, received_at: date })
+      });
+
+      if (!res.ok) { alert('등록 실패'); return; }
+      await res.json();
+
+      personCache = [];  // 새 사람이 추가됐을 수 있으니 캐시 비우기
+
+      resetAddForm();
+      closeAddModal();
+      loadMails(document.getElementById('searchInput').value.trim());
+    }
+
+    // 등록 폼을 완전히 초기 상태로 되돌린다 (다음 우편물이 이전 입력값을 물려받지 않도록)
+    function resetAddForm() {
+      document.getElementById('f-name').value = '';
+      document.getElementById('f-building').value = '우정정보관';
+      document.getElementById('f-building-custom').value = '';
+      document.getElementById('f-building-custom').style.display = 'none';
+      document.getElementById('f-unit').value = '';
+      document.getElementById('f-org').value = '';
+      document.getElementById('f-sender').value = '';
+      document.getElementById('f-size').value = 'S';
+      document.getElementById('f-type').value = '일반';
+      document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+      setLocMode('addr');
+    }
+
+    // ── 우편물 수정 모달 ─────────────────────────────────────
+    let emLocMode = 'addr';
+    function setEmLocMode(mode) {
+      emLocMode = mode;
+      document.querySelectorAll('#editMailModal .loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      document.getElementById('em-loc-fields-addr').style.display = mode === 'addr' ? '' : 'none';
+      document.getElementById('em-loc-fields-org').style.display = mode === 'org' ? '' : 'none';
+    }
+
+    function openEditMailModal(mailId) {
+      const m = mailIndex[mailId];
+      if (!m) return;
+
+      document.getElementById('em-id').value = m.id;
+      document.getElementById('em-name').value = m.name;
+      document.getElementById('em-type').value = m.mail_type;
+      document.getElementById('em-size').value = m.size;
+      document.getElementById('em-sender').value = m.sender || '';
+      document.getElementById('em-date').value = m.received_at || '';
+
+      const buildingSelect = document.getElementById('em-building');
+      const customInput = document.getElementById('em-building-custom');
+      if (m.building && m.unit) {
+        setEmLocMode('addr');
+        const matchOption = Array.from(buildingSelect.options).some(opt => opt.value === m.building);
+        if (matchOption) {
+          buildingSelect.value = m.building;
+          customInput.style.display = 'none';
+          customInput.value = '';
+        } else {
+          buildingSelect.value = '__custom__';
+          customInput.style.display = '';
+          customInput.value = m.building;
+        }
+        document.getElementById('em-unit').value = m.unit;
+      } else {
+        setEmLocMode('org');
+        document.getElementById('em-org').value = m.org || '';
+      }
+
+      document.getElementById('editMailModal').classList.add('open');
+    }
+
+    function closeEditMailModal() {
+      document.getElementById('editMailModal').classList.remove('open');
+    }
+
+    async function submitEditMail() {
+      const id = document.getElementById('em-id').value;
+      const name = document.getElementById('em-name').value.trim();
+      let building = '', unit = '', org = '';
+      if (emLocMode === 'addr') {
+        const buildingSelect = document.getElementById('em-building').value;
+        building = buildingSelect === '__custom__'
+          ? document.getElementById('em-building-custom').value.trim()
+          : buildingSelect;
+        unit = document.getElementById('em-unit').value.trim();
+      } else {
+        org = document.getElementById('em-org').value.trim();
+      }
+      const mailType = document.getElementById('em-type').value;
+      const size = document.getElementById('em-size').value;
+      const sender = document.getElementById('em-sender').value.trim();
+      const date = document.getElementById('em-date').value;
+
+      if (!name) { alert('이름은 필수입니다.'); return; }
+      if (emLocMode === 'addr' && (!building || !unit)) {
+        alert('건물, 호수는 필수입니다.');
+        return;
+      }
+      if (emLocMode === 'org' && !org) {
+        alert('소속 단체는 필수입니다.');
+        return;
+      }
+
+      const res = await fetch(`/api/mails/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, building, unit, org, mail_type: mailType, size, sender, received_at: date })
+      });
+
+      if (!res.ok) { alert('수정 실패'); return; }
+
+      personCache = [];  // 수신인 정보가 바뀌었을 수 있으니 자동완성 캐시 초기화
+      closeEditMailModal();
+      loadMails(document.getElementById('searchInput').value.trim());
+      loadPersons();
+    }
+
+    // ── 배부 완료(체크박스로 선택 후 일괄 처리) ────────────────
+    // 개별 우편물 한 건을 나타내는 행(단일 행 · 그룹 펼침 상세 행)은
+    // "수정" 버튼을 제외한 행 어디를 클릭해도 체크되도록 한다.
+    function toggleRowCheckbox(e, row) {
+      if (e.target.closest('.actions-cell') || e.target.tagName === 'INPUT') return;
+      const box = row.querySelector('input.mail-check');
+      if (box) box.click();
+    }
+
+    // 그룹 요약 행은 행 클릭이 이미 펼침/접힘(toggleGroup)에 쓰이므로,
+    // 체크박스가 있는 칸만 클릭해도 체크되도록 별도로 처리한다.
+    function toggleCellCheckbox(e, td) {
+      e.stopPropagation();   // 그룹 행의 펼침/접힘(toggleGroup)으로 전파되지 않도록
+      if (e.target.tagName === 'INPUT') return;  // 체크박스 자체를 클릭했으면 브라우저가 이미 처리함
+      const box = td.querySelector('input[type="checkbox"]');
+      if (box) box.click();
+    }
+
+    function toggleMailSelect(id, checked) {
+      if (checked) selectedMailIds.add(id); else selectedMailIds.delete(id);
+      updateBulkBar();
+      syncGroupCheckboxes();
+    }
+
+    function toggleGroupSelect(groupKey, mailIds, checked) {
+      mailIds.forEach(id => checked ? selectedMailIds.add(id) : selectedMailIds.delete(id));
+      document.querySelectorAll(`input.mail-check[data-group-of="${groupKey}"]`).forEach(cb => cb.checked = checked);
+      updateBulkBar();
+    }
+
+    // 그룹 내 개별 체크 변화를 그룹 요약행 체크박스(전체/부분선택)에 반영
+    function syncGroupCheckboxes() {
+      document.querySelectorAll('input.mail-check[data-group]').forEach(box => {
+        const key = box.dataset.group;
+        const children = document.querySelectorAll(`input.mail-check[data-group-of="${key}"]`);
+        const total = children.length;
+        const checkedCount = Array.from(children).filter(cb => cb.checked).length;
+        box.checked = total > 0 && checkedCount === total;
+        box.indeterminate = checkedCount > 0 && checkedCount < total;
+      });
+    }
+
+    function updateBulkBar() {
+      const cnt = selectedMailIds.size;
+      const btn = document.getElementById('bulkDistributeBtn');
+      const badge = document.getElementById('bulkCount');
+      btn.disabled = cnt === 0;
+      if (cnt > 0) {
+        badge.textContent = cnt;
+        badge.style.display = '';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+
+    async function bulkDistribute() {
+      const ids = [...selectedMailIds];
+      if (!ids.length) return;
+      if (!confirm(`선택한 ${ids.length}건의 우편을 배부하시겠습니까?`)) return;
+
+      for (const id of ids) {
+        await fetch(`/api/mails/${id}`, { method: 'DELETE' });
+      }
+      selectedMailIds.clear();
+      updateBulkBar();
+      loadMails(document.getElementById('searchInput').value.trim());
+    }
+
+
+    // ── 수신인 목록 로드 ────────────────────────────────────────
+    async function loadPersons() {
+      const res = await fetch('/api/persons');
+      const data = await res.json();
+
+      document.getElementById('cnt-person').textContent = data.length;
+
+      const tbody = document.getElementById('tbody-person');
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="empty">등록된 수신인이 없습니다</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.map(p => {
+        const loc = locCells(p.building, p.unit, p.org);
+        return `
+  <tr>
+    <td><strong>${p.name}</strong></td>
+    <td>${loc.b}</td>
+    <td>${loc.u}</td>
+    <td>${p.mail_count > 0
+          ? `<span class="count-badge">${p.mail_count}건</span>`
+          : '<span style="color:var(--muted)">없음</span>'}</td>
+    <td>
+      <button class="del-btn edit-btn" onclick='openEditPersonModal(${p.id}, ${JSON.stringify(p.name)}, ${JSON.stringify(p.building)}, ${JSON.stringify(p.unit)}, ${JSON.stringify(p.org)})'>수정</button>
+      <button class="del-btn" onclick='deletePerson(${p.id}, ${JSON.stringify(p.name)})'>삭제</button>
+    </td>
+  </tr>
+`;
+      }).join('');
+    }
+
+    async function deletePerson(id, name) {
+      if (!confirm(`${name} 수신인과 해당 우편물을 모두 삭제하시겠습니까?`)) return;
+      await fetch(`/api/persons/${id}`, { method: 'DELETE' });
+      loadPersons();
+      loadMails(document.getElementById('searchInput').value.trim());
+    }
+
+    let epLocMode = 'addr';
+    function setEpLocMode(mode) {
+      epLocMode = mode;
+      document.querySelectorAll('#editPersonModal .loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      document.getElementById('ep-loc-fields-addr').style.display = mode === 'addr' ? '' : 'none';
+      document.getElementById('ep-loc-fields-org').style.display = mode === 'org' ? '' : 'none';
+    }
+
+    function openEditPersonModal(id, name, building, unit, org) {
+      document.getElementById('ep-id').value = id;
+      document.getElementById('ep-name').value = name;
+      document.getElementById('ep-building').value = building || '';
+      document.getElementById('ep-unit').value = unit || '';
+      document.getElementById('ep-org').value = org || '';
+      setEpLocMode(org ? 'org' : 'addr');
+      document.getElementById('editPersonModal').classList.add('open');
+    }
+
+    function closeEditPersonModal() {
+      document.getElementById('editPersonModal').classList.remove('open');
+    }
+
+    async function submitEditPerson() {
+      const id = document.getElementById('ep-id').value;
+      const name = document.getElementById('ep-name').value.trim();
+      let building = '', unit = '', org = '';
+      if (epLocMode === 'addr') {
+        building = document.getElementById('ep-building').value.trim();
+        unit = document.getElementById('ep-unit').value.trim();
+      } else {
+        org = document.getElementById('ep-org').value.trim();
+      }
+
+      if (!name) { alert('이름은 필수입니다.'); return; }
+      if (epLocMode === 'addr' && (!building || !unit)) {
+        alert('건물, 호수는 필수입니다.');
+        return;
+      }
+      if (epLocMode === 'org' && !org) {
+        alert('소속 단체는 필수입니다.');
+        return;
+      }
+
+      const res = await fetch(`/api/persons/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, building, unit, org })
+      });
+
+      if (!res.ok) { alert('수정 실패'); return; }
+
+      personCache = [];  // person 정보 바뀌었으니 자동완성 캐시도 초기화
+      closeEditPersonModal();
+      loadPersons();
+      loadMails(document.getElementById('searchInput').value.trim());
+    }
+
+    async function showPersonSuggest(keyword) {
+      const box = document.getElementById('person-suggest');
+      if (!keyword) { box.style.display = 'none'; return; }
+
+      // 캐시 없으면 최초 1회 로드
+      if (personCache.length === 0) {
+        const res = await fetch('/api/persons');
+        personCache = await res.json();
+      }
+
+      const kw = keyword.toLowerCase();
+      const matches = personCache.filter(p => p.name.toLowerCase().includes(kw));
+
+      if (!matches.length) { box.style.display = 'none'; return; }
+
+      box.innerHTML = matches.map(p => {
+        const loc = (p.building && p.unit) ? [p.building, p.unit].join(' ') : (p.org || '');
+        return `
+      <div class="suggest-item" onclick='selectPerson(${JSON.stringify(p.name)}, ${JSON.stringify(p.building)}, ${JSON.stringify(p.unit)}, ${JSON.stringify(p.org)})'>
+        <span class="s-name">${p.name}</span>
+        ${loc ? `<span class="s-loc">${loc}</span>` : ''}
+      </div>`;
+      }).join('');
+      box.style.display = '';
+    }
+
+    function selectPerson(name, building, unit, org) {
+      document.getElementById('f-name').value = name;
+
+      if (building && unit) {
+        setLocMode('addr');
+        const buildingSelect = document.getElementById('f-building');
+        const customInput = document.getElementById('f-building-custom');
+        const matchOption = Array.from(buildingSelect.options).some(opt => opt.value === building);
+        if (matchOption) {
+          buildingSelect.value = building;
+          customInput.style.display = 'none';
+          customInput.value = '';
+        } else {
+          buildingSelect.value = '__custom__';
+          customInput.style.display = '';
+          customInput.value = building;
+        }
+        document.getElementById('f-unit').value = unit;
+      } else {
+        setLocMode('org');
+        document.getElementById('f-org').value = org || '';
+      }
+
+      document.getElementById('person-suggest').style.display = 'none';
+    }
+
+
+
+    // ── 분류 완료 (하이라이트 일괄 해제) ────────────────────
+    function openConfirm() {
+      document.getElementById('confirmModal').classList.add('open');
+    }
+    function closeConfirm() {
+      document.getElementById('confirmModal').classList.remove('open');
+    }
+    async function clearHighlights() {
+      await fetch('/api/mails/clear-highlights', { method: 'POST' });
+      closeConfirm();
+      loadMails(document.getElementById('searchInput').value.trim());
+    }
+  </script>
+</body>
+
+</html>

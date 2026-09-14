@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "KU Mail 자동 입력",
+  "version": "1.0",
+  "description": "메일 작성 페이지에서 입력란을 자동으로 채워 줍니다.",
+  "permissions": [
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://mail.korea.ac.kr/*",
+    "http://localhost:8000/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://mail.korea.ac.kr/*"],
+      "js": ["content.js"]
+    }
+  ]
+}

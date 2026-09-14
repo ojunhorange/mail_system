@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <title>메일 자동 입력 팝업</title>
+  <style>
+    body { font-family: sans-serif; width: 280px; padding: 12px; }
+    .radio-group { margin-bottom: 12px; }
+    .radio-group label { margin-right: 12px; }
+    .form-group { display: flex; align-items: center; margin-bottom: 10px; }
+    .form-group label { width: 70px; font-size: 14px; flex-shrink: 0; }
+    .form-group input[type="text"] { flex: 1; padding: 4px 6px; font-size: 14px; }
+    .form-group select { flex: 1; padding: 4px 6px; font-size: 14px; }
+    .form-group input.unit-input { margin-left: 6px; }
+    .submit-btn { width: 100%; padding: 8px; font-size: 14px; margin-top: 12px; }
+    .section-title { font-size: 12px; color: #666; margin: 4px 0 8px; }
+    #status { font-size: 12px; margin-top: 8px; min-height: 14px; }
+  </style>
+</head>
+<body>
+  <!-- 수신인 이름 -->
+  <div class="form-group">
+    <label for="name">수신인</label>
+    <input type="text" id="name" name="name" placeholder="이름">
+  </div>
+
+  <!-- 발신인 주소 -->
+  <div class="form-group">
+    <label for="sender">발신인</label>
+    <input type="text" id="sender" name="sender" placeholder="발신인 (주소)">
+  </div>
+
+  <!-- 우편 종류 -->
+  <div class="section-title">종류</div>
+  <div class="radio-group">
+    <label>
+      <input type="radio" name="mailType" value="일반" checked>
+      일반
+    </label>
+    <label>
+      <input type="radio" name="mailType" value="등기">
+      등기
+    </label>
+  </div>
+
+  <!-- 크기 -->
+  <div class="form-group">
+    <label for="size">크기</label>
+    <select id="size" name="size">
+      <option value="S">S</option>
+      <option value="M">M</option>
+      <option value="L">L</option>
+    </select>
+  </div>
+
+  <!-- 위치 (건물/호수 ↔ 소속 단체) -->
+  <div class="section-title">위치</div>
+  <div class="radio-group">
+    <label>
+      <input type="radio" name="locMode" value="addr" checked>
+      건물/호수
+    </label>
+    <label>
+      <input type="radio" name="locMode" value="org">
+      소속 단체
+    </label>
+  </div>
+
+  <div class="form-group" id="group-building">
+    <label for="building">건물</label>
+    <select id="building">
+      <option value="우정정보관">우정정보관</option>
+      <option value="과학도서관">과학도서관</option>
+      <option value="정운오IT교양관">정운오IT교양관</option>
+      <option value="미래융합기술관">미래융합기술관</option>
+      <option value="애기능생활관">애기능생활관</option>
+      <option value="__custom__">기타(직접입력)</option>
+    </select>
+  </div>
+  <div class="form-group" id="group-building-custom" style="display:none;">
+    <label></label>
+    <input type="text" id="building-custom" placeholder="건물명 입력">
+  </div>
+  <div class="form-group" id="group-unit">
+    <label for="unit">호수</label>
+    <input type="text" id="unit" name="unit" placeholder="101호">
+  </div>
+
+  <div class="form-group" id="group-org" style="display:none;">
+    <label for="org">소속</label>
+    <input type="text" id="org" name="org" placeholder="예: 임베디드컴퓨팅 연구실">
+  </div>
+
+  <!-- 입력 버튼 -->
+  <button id="submitBtn" class="submit-btn">입력</button>
+  <div id="status"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

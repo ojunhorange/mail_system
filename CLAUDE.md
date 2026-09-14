@@ -1,0 +1,66 @@
+# 우편물 관리 시스템 (mail_system)
+
+## 목적 및 사용자
+
+- **목적**: physical world에서의 우편 분배 업무(우편 탐색·분류·관리)를 용이하게 하기 위한 도구.
+- **사용자**: 로컬(local)에서만 실행되는 1인 유저 전용 프로그램. 인증/권한 분리, 다중 사용자 동시 접속, 외부 배포는 고려 대상이 아니다. 제안 시 이 전제를 넘어서는 인증 체계·역할 분리 같은 과설계를 제안하지 말 것.
+
+## 스택 & 실행
+
+- FastAPI(0.111.0) + Uvicorn, SQLite3(표준 라이브러리), 프런트엔드는 빌드 도구 없는 순수 HTML/CSS/JS.
+- 실행: `pip install -r requirements.txt` → `python -m uvicorn main:app --reload` → `http://localhost:8000`.
+
+## 구조
+
+```
+mail_system/
+├── main.py                  ← FastAPI 백엔드 전체 (라우트, DB 초기화, 교수 데이터) — 단일 모듈
+├── requirements.txt
+├── mail.db                   ← SQLite, 서버 첫 실행 시 자동 생성
+└── static/
+    ├── index.html            ← 우편물 등록/조회/배분 + 수신인 관리 (탭 UI, 인라인 CSS/JS)
+    └── professors.html       ← 교수 우편함 위치 검색 (별도 페이지, index.html과 코드 공유 없음)
+```
+
+## 데이터 모델
+
+- `person(id, name, building, unit, org, location_key)` — 수신인 식별은 이름 + `location_key`(정규화된 위치 키)로 한다. `building`+`unit`(건물/호수) 또는 `org`(소속 단체) 중 하나만 채우고, 둘 다 비어 있으면 "위치 미상"(`location_key='unknown'`)으로 허용한다. CHECK 제약으로 `building`/`unit`은 항상 같이 있거나 같이 없어야 하고, `building`과 `org`를 동시에 채울 수 없다. `compute_location_key()`가 `addr:건물|호수` / `org:단체명` / `unknown` 형태로 키를 만들고, 우편 등록 시 이 키로 upsert한다.
+  - 배경: 실제 우편물에는 건물/호수 대신 소속 연구실·단체명만 적힌 경우가 많아, 예전 스키마(`building`,`unit` 모두 NOT NULL)에서는 사용자가 건물칸에 단체명을, 호수칸에 `"-"` 를 넣는 편법을 쓰고 있었다. 서버는 구버전 DB를 발견하면 `migrate_old_person_schema()`가 이 패턴(`unit=='-'`)을 자동으로 `org`로 변환하며 시작 시 1회 마이그레이션한다.
+- `mail(id, person_id → person.id, mail_type CHECK(일반|등기), size CHECK(S|M|L), sender, received_at, created_at)` — 배분 완료 시 행을 DELETE (상태 컬럼 없이 완전 삭제).
+- `professor(id, name, box CHECK(6x5|12x5), row, col, UNIQUE(box,row,col))` — 교수 우편함 위치. 원래 `main.py`에 하드코딩된 파이썬 리스트(`PROFESSORS_SEED`, 82명)였으나 DB 테이블로 옮김. `seed_professors()`가 이 테이블이 비어 있을 때(최초 실행)만 `PROFESSORS_SEED`로 1회 채우고, 그 뒤로는 DB가 진실 소스 — `PROFESSORS_SEED` 리스트 자체는 다시 갱신되지 않는다. `init_db()`가 이 시딩 로직을 호출해야 해서, `init_db()` 호출문은 `PROFESSORS_SEED` 정의(파일 하단)보다 뒤, `main.py` 맨 끝에 있다(함수 정의는 위쪽에 있어도 무방 — 전역 이름은 호출 시점에 해석되므로 문제되는 건 호출 순서뿐).
+- FK는 스키마상 선언돼 있으나 `PRAGMA foreign_keys`가 꺼져 있어 SQLite가 강제하지 않음. person 삭제 시 mail을 먼저 지우는 순서를 애플리케이션 코드가 수동으로 보장.
+
+## API
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | `/api/mails` | 전체 우편물 (일반/등기 분리, 정렬). ⚠ README에는 `?search=` 파라미터가 명세돼 있으나 실제로는 미구현 — 검색은 프런트엔드에서 하이라이트만 함 |
+| POST | `/api/mails` | 우편물 등록 (person 없으면 자동 생성) |
+| PATCH | `/api/mails/{id}` | 우편물 정보 수정 (이름/위치/종류/크기/발신자/수령일). 위치가 바뀌면 person도 upsert |
+| DELETE | `/api/mails/{id}` | 배분 완료 (행 삭제) |
+| GET | `/api/persons` | 수신인 목록 + 보유 우편 수 |
+| PATCH | `/api/persons/{id}` | 수신인 정보 수정. 동일 (name,building,unit) 존재 시 두 person 병합 |
+| DELETE | `/api/persons/{id}` | 수신인 삭제 (소속 mail도 함께 삭제) |
+| GET | `/professors`, `/api/professors` | 교수 우편함 위치 페이지/데이터 (DB `professor` 테이블 기준) |
+| PATCH | `/api/professors/{id}` | 교수 성함/우편함 위치 수정. 사물함 종류별 행·열 범위와 자리 중복(다른 교수 존재)을 검증 |
+
+## 알려진 이슈 / 개선 백로그
+
+우선순위 순:
+
+1. ~~우편물 수정 기능 부재~~ — **완료.** `PATCH /api/mails/{id}` 추가 (이름/위치/종류/크기/발신자/수령일 전체 수정 가능, 위치를 바꾸면 `upsert_person`으로 person도 재연결). 프런트엔드에 우편물 수정 모달(건물·호수 ↔ 소속 단체 토글 포함) 추가. API 레벨로 정상 케이스·검증 오류(400)·존재하지 않는 id(404) 모두 확인함.
+2. ~~수신인(person) PK 설계 재검토~~ — **완료.** `building`/`unit`/`org`/`location_key` 구조로 재설계함 (위 데이터 모델 참고). 등록·수정 모달에 "건물/호수" ↔ "소속 단체" 토글 추가, upsert·병합 로직을 `location_key` 기준으로 교체. 기존 데모 DB(30명/46건)로 마이그레이션·CHECK 제약·업서트·병합·cascade delete 전부 검증 완료.
+3. ~~수정/배부완료 버튼 UX, 등록 폼 잔존값~~ — **완료.**
+   - 일반/등기 탭의 행별 액션을 재구성: "수정" 버튼은 평소엔 숨겨두고 해당 행에 마우스를 올리거나 포커스가 있을 때만 노출(`.mail-edit-btn`, `tr:hover`로 제어, 터치 기기는 `@media (hover:none)`으로 항상 노출). "배부완료"는 행별 버튼을 없애고 각 행에 체크박스(`.mail-check`)를 추가해 여러 건을 선택한 뒤 하단 바의 "📮 선택 배부완료" 버튼 한 번으로 일괄 처리하도록 바꿈 (그룹(묶음) 행 체크 시 하위 우편 전체 선택, 일부만 선택되면 부분선택(indeterminate) 표시).
+   - 우편물 등록 모달이 이전 입력값(이름/건물/호수/소속단체 등)을 그대로 물고 있던 문제 수정 — `resetAddForm()`을 등록 성공 직후와 모달을 다시 열 때 모두 호출해 항상 빈 폼으로 시작하도록 함.
+4. ~~README `?search=` 명세 불일치, 죽은 `#panel-search` UI~~ — **완료.** `static/index.html`에서 어떤 탭 전환 경로로도 표시되지 않던 `#panel-search` 블록(`tbody-search-일반`/`tbody-search-등기`)과 어디서도 읽히지 않던 `searchMode` 변수를 제거함. README API 표에서 미구현 `?search=` 파라미터 항목을 지우고, 검색이 실제로는 프런트엔드 하이라이트로 동작한다는 점과 PATCH `/api/mails/{id}` 존재를 반영. (`MailDelete` 미사용 Pydantic 모델은 이전 작업에서 제거함)
+5. ~~교수님 성함 수정 불가~~ — **완료.** `PROFESSORS`(파이썬 하드코딩 리스트)를 `professor` DB 테이블로 옮기고 `PATCH /api/professors/{id}` 추가 (위 데이터 모델·API 참고). `static/professors.html`에 이름 수정 UI 추가: 칸에 마우스를 올리면 뜨는 ✎ 아이콘 클릭 또는 칸 더블클릭 → `prompt()`로 성함 입력받아 PATCH(별도 모달 없이 최소 구현). 검색 결과에도 "✎ 이름 수정" 버튼을 추가해 그리드를 직접 스크롤해 찾지 않고도 수정 가능.
+   - (참고) 클릭해서 자리를 옮기는 "이동 모드" UI도 한 차례 구현했었으나 불필요하다는 피드백으로 제거함 — 백엔드 `PATCH`는 여전히 사물함 범위·자리 중복을 검증하지만(어떤 PATCH든 안전하도록), 프런트엔드에는 위치를 바꾸는 진입점이 없다. 위치를 바꿔야 하면 DB를 직접 수정하거나 추후 다시 논의.
+6. **(다음 작업, 미시작)** 메일 수신 → 우편 등록 파이프라인 자동화 — 지금은 우편물이 도착하면 사람이 직접 등록 모달을 열어 이름/위치/종류/크기/발신자/수령일을 입력해야 한다. 메일(이메일) 수신을 트리거로 삼아 `POST /api/mails` 등록까지 자동으로 이어지게 만드는 것이 목표. 아직 방식 미정 — 어떤 메일을 트리거로 볼지(택배사 도착 안내 메일 등), 메일 본문에서 이름/위치 등을 어떻게 파싱할지, 자동 등록 전에 확인 단계를 둘지 등은 다음 세션에서 구체화 필요.
+
+## 작업 시 주의
+
+- 1인 로컬 사용 전제이므로 인증·다중 사용자 동시성·확장성을 이유로 불필요한 복잡도를 넣지 말 것.
+- 프런트엔드는 프레임워크/빌드 스텝이 없는 상태를 유지 (React 등 도입 제안 금지, 요청받지 않는 한).
+- `uvicorn --reload`(WatchFiles)가 이 환경에서 `main.py` 저장 이벤트를 가끔 놓쳐 구코드가 계속 떠 있는 채로 남는 문제를 이 세션에서 두 번 겪었다. 그래서 개발 서버는 `--reload` 없이 띄우고, `main.py`를 고칠 때마다 프로세스를 직접 종료 후 재시작해서 확인하는 방식으로 전환함. `static/*.html`은 매 요청마다 디스크에서 새로 읽어 응답하므로(`FileResponse`) reload와 무관하게 항상 최신 내용이 나간다.
+- 브라우저 캐시로 인한 "새로고침해도 안 바뀜" 혼란을 막기 위해 `/`, `/professors` 응답에 `Cache-Control: no-store`를 붙여둠.
