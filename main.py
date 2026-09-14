@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from typing import Optional
 import sqlite3
 import os
+import calendar
 from datetime import date, datetime
 
 app = FastAPI(title="우편물 관리 시스템")
@@ -148,6 +149,19 @@ def validate_location(building, unit, org):
         raise HTTPException(status_code=400, detail="건물/호수와 소속 단체는 동시에 입력할 수 없습니다")
     return building, unit, org
 
+# ── 폐기우편 판정 ─────────────────────────────────────────
+def six_months_cutoff():
+    """오늘로부터 6개월 전 날짜(YYYY-MM-DD). 등록일(created_at)이 이 날짜 이하면 폐기 대상.
+    말일 근처(예: 8/31 -> 2/28)는 해당 월의 마지막 날로 보정."""
+    today = date.today()
+    month = today.month - 6
+    year = today.year
+    if month <= 0:
+        month += 12
+        year -= 1
+    last_day = calendar.monthrange(year, month)[1]
+    return date(year, month, min(today.day, last_day)).isoformat()
+
 # ── 정렬 헬퍼 ─────────────────────────────────────────────
 SIZE_ORDER = {"S": 0, "M": 1, "L": 2}
 
@@ -163,7 +177,10 @@ def sort_key(row):
 
 @app.get("/api/mails")
 def list_mails():
-    """전체 우편물 조회 (일반/등기 분리, 정렬 적용)."""
+    """전체 우편물 조회 (일반/등기/폐기 분리, 정렬 적용).
+    등록일(created_at) 기준으로 6개월이 지난 우편은 종류(일반/등기)와 무관하게 '폐기'로 분류한다.
+    실제 삭제는 하지 않고 조회 시점에 계산만 하므로, 별도 스케줄러 없이 서버가 켜져서
+    이 API가 호출될 때마다 최신 기준으로 다시 나뉜다."""
     conn = get_db()
     rows = conn.execute("""
         SELECT m.id, p.name, p.building, p.unit, p.org,
@@ -174,10 +191,16 @@ def list_mails():
     conn.close()
 
     data = [dict(r) for r in rows]
+    cutoff = six_months_cutoff()
+
+    discard = [r for r in data if r["created_at"][:10] <= cutoff]
+    discard_ids = {r["id"] for r in discard}
+    active = [r for r in data if r["id"] not in discard_ids]
 
     return {
-        "일반": sorted([r for r in data if r["mail_type"] == "일반"], key=sort_key),
-        "등기": sorted([r for r in data if r["mail_type"] == "등기"], key=sort_key),
+        "일반": sorted([r for r in active if r["mail_type"] == "일반"], key=sort_key),
+        "등기": sorted([r for r in active if r["mail_type"] == "등기"], key=sort_key),
+        "폐기": sorted(discard, key=sort_key),
     }
 
 

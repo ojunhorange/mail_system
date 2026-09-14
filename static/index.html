@@ -671,6 +671,7 @@
       <div class="tabs" id="tabsEl">
         <button class="tab active" data-tab="일반우편">일반우편 <span class="count-badge" id="cnt-일반">0</span></button>
         <button class="tab" data-tab="등기우편">등기우편 <span class="count-badge" id="cnt-등기">0</span></button>
+        <button class="tab" data-tab="폐기우편">폐기우편 <span class="count-badge" id="cnt-폐기">0</span></button>
         <button class="tab" data-tab="수신인" id="tab-person">수신인 <span class="count-badge" id="cnt-person">0</span></button>
       </div>
       <div class="search-wrap">
@@ -720,6 +721,28 @@
             </tr>
           </thead>
           <tbody id="tbody-등기"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 폐기 탭 패널 (등록된 지 6개월 지난 우편, 종류 무관) -->
+    <div id="panel-폐기우편" style="display:none">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th>크기</th>
+              <th>이름</th>
+              <th>건물</th>
+              <th>호수</th>
+              <th>종류</th>
+              <th>발신</th>
+              <th>수령일</th>
+              <th>수정</th>
+            </tr>
+          </thead>
+          <tbody id="tbody-폐기"></tbody>
         </table>
       </div>
     </div>
@@ -958,6 +981,7 @@
       document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
       loadMails();
       loadPersons();
+      updateBulkButtonLabel();
 
       // 익스텐션 등 다른 경로로 등록된 우편도 새로고침 없이 보이도록,
       // 이 탭으로 돌아올 때마다 갱신 (상시 폴링은 하루에 한 번 몰아서 등록하는
@@ -986,7 +1010,9 @@
           btn.classList.add('active');
           document.getElementById('panel-일반우편').style.display = activeTab === '일반우편' ? '' : 'none';
           document.getElementById('panel-등기우편').style.display = activeTab === '등기우편' ? '' : 'none';
+          document.getElementById('panel-폐기우편').style.display = activeTab === '폐기우편' ? '' : 'none';
           document.getElementById('panel-수신인').style.display = activeTab === '수신인' ? '' : 'none';
+          updateBulkButtonLabel();
           if (activeTab === '수신인') loadPersons();
         });
       });
@@ -1025,18 +1051,21 @@
       const data = await res.json();
 
       mailIndex = {};
-      [...(data['일반'] || []), ...(data['등기'] || [])].forEach(m => { mailIndex[m.id] = m; });
+      [...(data['일반'] || []), ...(data['등기'] || []), ...(data['폐기'] || [])].forEach(m => { mailIndex[m.id] = m; });
 
       // 더 이상 존재하지 않는 우편물의 선택 상태는 제거
       selectedMailIds.forEach(id => { if (!mailIndex[id]) selectedMailIds.delete(id); });
 
       renderTable('tbody-일반', data['일반'] || [], search);
       renderTable('tbody-등기', data['등기'] || [], search);
+      renderTable('tbody-폐기', data['폐기'] || [], search, true);
       document.getElementById('cnt-일반').textContent = (data['일반'] || []).length;
       document.getElementById('cnt-등기').textContent = (data['등기'] || []).length;
+      document.getElementById('cnt-폐기').textContent = (data['폐기'] || []).length;
 
       updateTabAlert('일반우편', data['일반'] || [], search);
       updateTabAlert('등기우편', data['등기'] || [], search);
+      updateTabAlert('폐기우편', data['폐기'] || [], search);
 
       updateHlButton();
       updateBulkBar();
@@ -1096,15 +1125,17 @@
       return { b: '<span style="color:var(--muted)">위치 미상</span>', u: '' };
     }
 
-    function renderTable(tbodyId, rows, searchTerm = '') {
+    function renderTable(tbodyId, rows, searchTerm = '', showType = false) {
       const tbody = document.getElementById(tbodyId);
+      const colCount = showType ? 9 : 8;
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="8"><div class="empty">우편물이 없습니다</div></td></tr>';
+        tbody.innerHTML = `<tr><td colspan="${colCount}"><div class="empty">우편물이 없습니다</div></td></tr>`;
         return;
       }
 
       const groups = groupRows(rows);
       const kw = searchTerm.trim().toLowerCase();
+      const typeCell = m => `<td><span class="type-badge type-${m.mail_type}">${m.mail_type}</span></td>`;
 
       tbody.innerHTML = groups.map(g => {
         const isMatch = kw && g.name.toLowerCase().includes(kw);
@@ -1123,6 +1154,7 @@
           <td><span class="name-cell"><span class="row-caret placeholder"></span><strong>${g.name}</strong></span></td>
           <td>${loc.b}</td>
           <td>${loc.u}</td>
+          ${showType ? typeCell(m) : ''}
           <td style="color:var(--muted)">${m.sender || '—'}</td>
           <td style="color:var(--muted)">${m.received_at || '—'}</td>
           <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="openEditMailModal(${m.id})">수정</button></td>
@@ -1132,6 +1164,10 @@
         const summaryHl = hasHl ? 'highlight' : (isMatch ? 'search-match' : '');
         const groupIds = g.mails.map(m => m.id);
         const allChecked = groupIds.every(id => selectedMailIds.has(id));
+        const sameType = g.mails.every(m => m.mail_type === g.mails[0].mail_type);
+        const groupTypeCell = showType
+          ? `<td>${sameType ? `<span class="type-badge type-${g.mails[0].mail_type}">${g.mails[0].mail_type}</span>` : '<span style="color:var(--muted)">혼합</span>'}</td>`
+          : '';
 
         const summaryRow = `
       <tr class="group-summary ${summaryHl}" onclick="toggleGroup('${g.key}')">
@@ -1141,6 +1177,7 @@
         <td><span class="name-cell"><span class="row-caret" id="caret-${g.key}"><svg viewBox="0 0 24 24"><polyline points="9 6 15 12 9 18"/></svg></span><strong>${g.name}</strong><span class="group-count">(${g.mails.length})</span></span></td>
         <td>${loc.b}</td>
         <td>${loc.u}</td>
+        ${groupTypeCell}
         <td colspan="2" class="sender-preview" style="color:var(--muted)">${senderPreview(g.mails)}</td>
         <td></td>
       </tr>`;
@@ -1151,6 +1188,7 @@
               onchange="toggleMailSelect(${m.id}, this.checked)"></td>
         <td></td>
         <td colspan="3" style="color:var(--muted); padding-left:28px">└</td>
+        ${showType ? typeCell(m) : ''}
         <td style="color:var(--muted)">${m.sender || '—'}</td>
         <td style="color:var(--muted)">${m.received_at || '—'}</td>
         <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="event.stopPropagation(); openEditMailModal(${m.id})">수정</button></td>
@@ -1412,10 +1450,19 @@
       }
     }
 
+    // 폐기우편 탭에서는 버튼 문구를 "배부완료" 대신 "폐기"로 바꿔서 보여준다
+    // (동작 자체는 동일한 DELETE — 우편물을 완전히 없앤다는 의미는 같음)
+    function updateBulkButtonLabel() {
+      const btn = document.getElementById('bulkDistributeBtn');
+      const label = activeTab === '폐기우편' ? '폐기' : '배부완료';
+      btn.firstChild.textContent = label + ' ';
+    }
+
     async function bulkDistribute() {
       const ids = [...selectedMailIds];
       if (!ids.length) return;
-      if (!confirm(`선택한 ${ids.length}건의 우편을 배부하시겠습니까?`)) return;
+      const verb = activeTab === '폐기우편' ? '폐기' : '배부';
+      if (!confirm(`선택한 ${ids.length}건의 우편을 ${verb}하시겠습니까?`)) return;
 
       for (const id of ids) {
         await fetch(`/api/mails/${id}`, { method: 'DELETE' });
