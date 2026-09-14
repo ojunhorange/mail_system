@@ -177,13 +177,13 @@ def sort_key(row):
 
 @app.get("/api/mails")
 def list_mails():
-    """전체 우편물 조회 (일반/등기/폐기 분리, 정렬 적용).
+    """전체 우편물 조회 (일반/등기 분리, 정렬 적용).
     수령일(received_at, 사용자가 등록 시 지정한 날짜) 기준으로 6개월이 지난 우편은
-    종류(일반/등기)와 무관하게 '폐기'에도 함께 표시한다 — 실제로 우편을 찾는 건
-    물리적 위치(일반/등기 칸)에서이므로, 폐기 대상이어도 원래 종류 탭에서 계속
-    보이도록 제외하지 않고 중복으로 넣는다.
+    각 행에 is_stale=True를 함께 내려준다 — 별도 탭으로 빼지 않고, 우편을 실제로
+    찾는 물리적 위치인 원래 종류(일반/등기) 탭 안에서 눈에 띄게 표시하기 위함
+    (프런트엔드가 이 값으로 행 색상을 반전시킴).
     실제 삭제는 하지 않고 조회 시점에 계산만 하므로, 별도 스케줄러 없이 서버가 켜져서
-    이 API가 호출될 때마다 최신 기준으로 다시 나뉜다."""
+    이 API가 호출될 때마다 최신 기준으로 다시 계산된다."""
     conn = get_db()
     rows = conn.execute("""
         SELECT m.id, p.name, p.building, p.unit, p.org,
@@ -195,13 +195,12 @@ def list_mails():
 
     data = [dict(r) for r in rows]
     cutoff = six_months_cutoff()
-
-    discard = [r for r in data if r["received_at"] <= cutoff]
+    for r in data:
+        r["is_stale"] = r["received_at"] <= cutoff
 
     return {
         "일반": sorted([r for r in data if r["mail_type"] == "일반"], key=sort_key),
         "등기": sorted([r for r in data if r["mail_type"] == "등기"], key=sort_key),
-        "폐기": sorted(discard, key=sort_key),
     }
 
 
