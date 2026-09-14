@@ -6,47 +6,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>우편물 관리</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="/static/tokens.css">
   <style>
-    /* ── 토큰 ── */
     :root {
-      --bg: #F7F6F3;
-      --surface: #FFFFFF;
-      --border: #E2DED8;
-      --text: #1A1917;
-      --muted: #7C7870;
-      --accent: #790030;
-      --accent-lt: #F1E5EA;
-      --hl: #FFF3CD;
-      --hl-border: #E6A817;
-      --danger: #D94F3D;
       --s-color: #1C211F;
       --m-color: #E9E7E5;
       --l-color: #F1E5EA;
-      --radius: 8px;
-      --shadow: 0 1px 4px rgba(0, 0, 0, .08);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
     }
 
     body {
-      font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
-      background: var(--bg);
-      color: var(--text);
       min-height: 100vh;
     }
 
     /* ── 레이아웃 ── */
     header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 16px 24px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
       position: sticky;
       top: 0;
       z-index: 100;
@@ -54,8 +27,11 @@
 
     header h1 {
       font-size: 17px;
-      font-weight: 700;
       letter-spacing: -.3px;
+    }
+
+    header a {
+      font-size: 13px;
     }
 
     .search-wrap {
@@ -612,18 +588,6 @@
       white-space: nowrap;
     }
 
-    .nav-link {
-      margin-left: auto;
-      font-size: 13px;
-      color: var(--accent);
-      text-decoration: none;
-      font-weight: 600;
-    }
-
-    .nav-link:hover {
-      text-decoration: underline;
-    }
-
     .loc-fields-row {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -673,7 +637,7 @@
 
   <header>
     <h1>📬 우편물 관리</h1>
-    <a href="/professors" class="nav-link">교수님 우편함 위치 →</a>
+    <a href="/professors">교수님 우편함 위치 →</a>
   </header>
 
   <main>
