@@ -1,17 +1,23 @@
 // popup.js
 
-const MAIL_SYSTEM_URL = 'http://localhost:8000/api/mails';
+const MAIL_SYSTEM_BASE = 'http://localhost:8000';
+const MAIL_SYSTEM_URL = `${MAIL_SYSTEM_BASE}/api/mails`;
+const PERSON_SYSTEM_URL = `${MAIL_SYSTEM_BASE}/api/persons`;
+
+let personCache = [];
 
 // 위치 입력방식(건물/호수 ↔ 소속단체) 토글
+function updateLocVisibility() {
+  const isAddr = document.querySelector('input[name="locMode"]:checked').value === 'addr';
+  document.getElementById('group-building').style.display = isAddr ? '' : 'none';
+  document.getElementById('group-unit').style.display = isAddr ? '' : 'none';
+  document.getElementById('group-building-custom').style.display =
+    (isAddr && document.getElementById('building').value === '__custom__') ? '' : 'none';
+  document.getElementById('group-org').style.display = isAddr ? 'none' : '';
+}
+
 document.querySelectorAll('input[name="locMode"]').forEach(radio => {
-  radio.addEventListener('change', e => {
-    const isAddr = e.target.value === 'addr';
-    document.getElementById('group-building').style.display = isAddr ? '' : 'none';
-    document.getElementById('group-unit').style.display = isAddr ? '' : 'none';
-    document.getElementById('group-building-custom').style.display =
-      (isAddr && document.getElementById('building').value === '__custom__') ? '' : 'none';
-    document.getElementById('group-org').style.display = isAddr ? 'none' : '';
-  });
+  radio.addEventListener('change', updateLocVisibility);
 });
 
 // 건물 선택 "기타(직접입력)" 토글
@@ -20,8 +26,10 @@ document.getElementById('building').addEventListener('change', e => {
     e.target.value === '__custom__' ? '' : 'none';
 });
 
-function setStatus(text) {
-  document.getElementById('status').textContent = text;
+function setStatus(text, kind) {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  el.className = kind || '';
 }
 
 // 현재 폼에서 위치 값을 읽어온다: { building, unit, org }
@@ -61,15 +69,108 @@ async function registerMail({ mailType, userName, senderAddr, loc, size }) {
     });
     if (!res.ok) {
       console.warn('mail_system 등록 실패', res.status, await res.text());
-      setStatus('⚠ 등록 실패 (서버 확인)');
+      setStatus('⚠ 등록 실패 (서버 확인)', 'err');
       return;
     }
-    setStatus('✅ 등록됨');
+    setStatus('✅ 등록됨', 'ok');
   } catch (err) {
     console.warn('mail_system 연결 실패', err);
-    setStatus('⚠ 등록 실패 (서버 확인)');
+    setStatus('⚠ 등록 실패 (서버 확인)', 'err');
   }
 }
+
+// ── 수신인 이름 자동완성 (서버 등록 모달의 person-suggest 로직과 동일) ──
+
+function selectPerson(name, building, unit, org) {
+  document.getElementById('name').value = name;
+
+  if (building && unit) {
+    document.querySelector('input[name="locMode"][value="addr"]').checked = true;
+    const buildingSelect = document.getElementById('building');
+    const customInput = document.getElementById('building-custom');
+    const matchOption = Array.from(buildingSelect.options).some(opt => opt.value === building);
+    if (matchOption) {
+      buildingSelect.value = building;
+      customInput.value = '';
+    } else {
+      buildingSelect.value = '__custom__';
+      customInput.value = building;
+    }
+    document.getElementById('unit').value = unit;
+  } else {
+    document.querySelector('input[name="locMode"][value="org"]').checked = true;
+    document.getElementById('org').value = org || '';
+  }
+
+  updateLocVisibility();
+  document.getElementById('person-suggest').style.display = 'none';
+}
+
+function renderPersonSuggest(matches) {
+  const box = document.getElementById('person-suggest');
+  box.innerHTML = '';
+  matches.forEach(p => {
+    const loc = (p.building && p.unit) ? `${p.building} ${p.unit}` : (p.org || '');
+
+    const item = document.createElement('div');
+    item.className = 'suggest-item';
+    item.dataset.name = p.name;
+    item.dataset.building = p.building || '';
+    item.dataset.unit = p.unit || '';
+    item.dataset.org = p.org || '';
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 's-name';
+    nameSpan.textContent = p.name;
+    item.appendChild(nameSpan);
+
+    if (loc) {
+      const locSpan = document.createElement('span');
+      locSpan.className = 's-loc';
+      locSpan.textContent = loc;
+      item.appendChild(locSpan);
+    }
+
+    box.appendChild(item);
+  });
+  box.style.display = matches.length ? '' : 'none';
+}
+
+async function showPersonSuggest(keyword) {
+  const box = document.getElementById('person-suggest');
+  if (!keyword) { box.style.display = 'none'; return; }
+
+  // 캐시 없으면 최초 1회 로드
+  if (personCache.length === 0) {
+    try {
+      const res = await fetch(PERSON_SYSTEM_URL);
+      personCache = await res.json();
+    } catch (err) {
+      console.warn('수신인 목록 조회 실패 (서버 확인)', err);
+      return;
+    }
+  }
+
+  const kw = keyword.toLowerCase();
+  const matches = personCache.filter(p => p.name.toLowerCase().includes(kw));
+  renderPersonSuggest(matches);
+}
+
+document.getElementById('name').addEventListener('input', e => {
+  showPersonSuggest(e.target.value.trim());
+});
+
+document.getElementById('person-suggest').addEventListener('click', e => {
+  const item = e.target.closest('.suggest-item');
+  if (!item) return;
+  selectPerson(item.dataset.name, item.dataset.building, item.dataset.unit, item.dataset.org);
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('#name') && !e.target.closest('#person-suggest')) {
+    document.getElementById('person-suggest').style.display = 'none';
+  }
+});
 
 // 1) 팝업 내 "입력" 버튼 클릭 리스너 등록
 document.getElementById('submitBtn').addEventListener('click', () => {
