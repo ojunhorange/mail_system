@@ -759,12 +759,12 @@
     <button class="btn btn-success" id="bulkDistributeBtn" onclick="bulkDistribute()" disabled>
       배부완료 <span class="count-badge count-badge-dark" id="bulkCount" style="display:none"></span>
     </button>
-    <button class="btn btn-success" id="doneBtn" onclick="openConfirm()" disabled>
+    <button class="btn btn-success" id="doneBtn" onclick="openModal('confirmModal')" disabled>
       분류완료 <span class="count-badge count-badge-dark" id="hlCount" style="display:none"></span>
     </button>
   </div>
 
-  <!-- ── 등록 모달 ── -->
+  <!-- ── 등록 모달 ── (위치 블록은 renderLocationBlock()이 채움) -->
   <div class="modal-backdrop" id="addModal">
     <div class="modal">
       <h2>우편물 등록</h2>
@@ -774,35 +774,7 @@
           <input type="text" id="f-name" placeholder="홍길동" autocomplete="off">
           <div id="person-suggest" class="suggest-box" style="display:none"></div>
         </div>
-        <div class="form-full loc-mode">
-          <label>위치 *</label>
-          <div class="loc-mode-tabs">
-            <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setLocMode('addr')">건물/호수</button>
-            <button type="button" class="loc-mode-btn" data-mode="org" onclick="setLocMode('org')">소속 단체</button>
-          </div>
-        </div>
-        <div id="loc-fields-addr" class="form-full loc-fields-row">
-          <div>
-            <label>건물 *</label>
-            <select id="f-building">
-              <option value="우정정보관">우정정보관</option>
-              <option value="과학도서관">과학도서관</option>
-              <option value="정운오IT교양관">정운오IT교양관</option>
-              <option value="미래융합기술관">미래융합기술관</option>
-              <option value="애기능생활관">애기능생활관</option>
-              <option value="__custom__"> 기타(직접입력)</option>
-            </select>
-            <input type="text" id="f-building-custom" placeholder="건물명 입력" style="display:none; margin-top:6px;">
-          </div>
-          <div>
-            <label>호수 *</label>
-            <input type="text" id="f-unit" placeholder="101호">
-          </div>
-        </div>
-        <div id="loc-fields-org" class="form-full" style="display:none">
-          <label>소속 단체 *</label>
-          <input type="text" id="f-org" placeholder="예: 임베디드컴퓨팅 연구실">
-        </div>
+        <div class="loc-block" data-prefix="f"></div>
         <div>
           <label>종류 *</label>
           <select id="f-type">
@@ -828,7 +800,7 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-cancel" onclick="closeAddModal()">취소</button>
+        <button class="btn btn-cancel" onclick="closeModal('addModal')">취소</button>
         <button class="btn btn-primary" onclick="submitMail()">등록</button>
       </div>
     </div>
@@ -840,39 +812,11 @@
       <h2>우편물 정보 수정</h2>
       <input type="hidden" id="em-id">
       <div class="form-grid">
-        <div class="form-full" style="position:relative">
+        <div class="form-full">
           <label>수신인 이름 *</label>
           <input type="text" id="em-name" autocomplete="off">
         </div>
-        <div class="form-full loc-mode">
-          <label>위치 *</label>
-          <div class="loc-mode-tabs">
-            <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setEmLocMode('addr')">건물/호수</button>
-            <button type="button" class="loc-mode-btn" data-mode="org" onclick="setEmLocMode('org')">소속 단체</button>
-          </div>
-        </div>
-        <div id="em-loc-fields-addr" class="form-full loc-fields-row">
-          <div>
-            <label>건물 *</label>
-            <select id="em-building">
-              <option value="우정정보관">우정정보관</option>
-              <option value="과학도서관">과학도서관</option>
-              <option value="정운오IT교양관">정운오IT교양관</option>
-              <option value="미래융합기술관">미래융합기술관</option>
-              <option value="애기능생활관">애기능생활관</option>
-              <option value="__custom__"> 기타(직접입력)</option>
-            </select>
-            <input type="text" id="em-building-custom" placeholder="건물명 입력" style="display:none; margin-top:6px;">
-          </div>
-          <div>
-            <label>호수 *</label>
-            <input type="text" id="em-unit">
-          </div>
-        </div>
-        <div id="em-loc-fields-org" class="form-full" style="display:none">
-          <label>소속 단체 *</label>
-          <input type="text" id="em-org">
-        </div>
+        <div class="loc-block" data-prefix="em"></div>
         <div>
           <label>종류 *</label>
           <select id="em-type">
@@ -898,13 +842,13 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-cancel" onclick="closeEditMailModal()">취소</button>
+        <button class="btn btn-cancel" onclick="closeModal('editMailModal')">취소</button>
         <button class="btn btn-primary" onclick="submitEditMail()">저장</button>
       </div>
     </div>
   </div>
 
-  <!-- 수신인 수정 모달 -->
+  <!-- ── 수신인 수정 모달 ── -->
   <div class="modal-backdrop" id="editPersonModal">
     <div class="modal">
       <h2>수신인 정보 수정</h2>
@@ -914,35 +858,14 @@
           <label>이름 *</label>
           <input type="text" id="ep-name">
         </div>
-        <div class="form-full loc-mode">
-          <label>위치 *</label>
-          <div class="loc-mode-tabs">
-            <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setEpLocMode('addr')">건물/호수</button>
-            <button type="button" class="loc-mode-btn" data-mode="org" onclick="setEpLocMode('org')">소속 단체</button>
-          </div>
-        </div>
-        <div id="ep-loc-fields-addr" class="form-full loc-fields-row">
-          <div>
-            <label>건물 *</label>
-            <input type="text" id="ep-building">
-          </div>
-          <div>
-            <label>호수 *</label>
-            <input type="text" id="ep-unit">
-          </div>
-        </div>
-        <div id="ep-loc-fields-org" class="form-full" style="display:none">
-          <label>소속 단체 *</label>
-          <input type="text" id="ep-org">
-        </div>
+        <div class="loc-block" data-prefix="ep"></div>
       </div>
       <div class="modal-actions">
-        <button class="btn btn-cancel" onclick="closeEditPersonModal()">취소</button>
+        <button class="btn btn-cancel" onclick="closeModal('editPersonModal')">취소</button>
         <button class="btn btn-primary" onclick="submitEditPerson()">저장</button>
       </div>
     </div>
   </div>
-
 
   <!-- ── 분류완료 확인 모달 ── -->
   <div class="modal-backdrop" id="confirmModal">
@@ -950,7 +873,7 @@
       <h2>분류완료</h2>
       <p>우편물의 하이라이트를 모두 해제합니다.<br>계속하시겠습니까?</p>
       <div class="modal-actions">
-        <button class="btn btn-cancel" onclick="closeConfirm()">취소</button>
+        <button class="btn btn-cancel" onclick="closeModal('confirmModal')">취소</button>
         <button class="btn btn-success" onclick="clearHighlights()">확인</button>
       </div>
     </div>
@@ -961,8 +884,13 @@
     // 하이라이트(분류 전 표시)는 서버의 mail.is_new 값을 그대로 따른다 (분류완료 시 서버에서 일괄 해제)
     let selectedMailIds = new Set(); // 배부완료 대상으로 체크한 mail.id
     let activeTab = '일반우편';
-    let personCache = [];
+    let mailData = { '일반': [], '등기': [] };   // 마지막 GET /api/mails 응답 (검색 재렌더용)
+    let mailIndex = {};     // id → mail row
+    let personCache = [];   // 자동완성용 (비어 있으면 다음 입력 때 다시 로드)
     let personIndex = {};   // id → person row (수신인 탭 수정/삭제용)
+
+    const BUILDINGS = ['우정정보관', '과학도서관', '정운오IT교양관', '미래융합기술관', '애기능생활관'];
+    const CUSTOM = '__custom__';
 
     function escapeHtml(v) {
       return String(v ?? '')
@@ -970,10 +898,104 @@
         .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
 
+    const $ = id => document.getElementById(id);
+    const today = () => new Date().toISOString().slice(0, 10);
+    const searchTerm = () => $('searchInput').value.trim();
+
+    // 서버 에러 응답(400의 문자열 detail / 422의 리스트 detail)을 사람이 읽을 문장으로
+    async function errorMessage(res, fallback) {
+      const body = await res.json().catch(() => ({}));
+      const d = body.detail;
+      if (typeof d === 'string') return d;
+      if (Array.isArray(d)) return d.map(e => `${(e.loc || []).slice(-1)[0]}: ${e.msg}`).join('\n');
+      return fallback;
+    }
+
+    // ── 모달 ────────────────────────────────────────────────
+    function openModal(id) { $(id).classList.add('open'); }
+    function closeModal(id) { $(id).classList.remove('open'); }
+
+    // ── 위치 입력 블록 (등록/우편 수정/수신인 수정 모달 공용) ──────
+    // prefix별로 #{p}-building, #{p}-building-custom, #{p}-unit, #{p}-org 를 만든다
+    const locMode = {};   // prefix → 'addr' | 'org'
+
+    function renderLocationBlock(el) {
+      const p = el.dataset.prefix;
+      el.className = 'form-full';
+      el.innerHTML = `
+        <label>위치 *</label>
+        <div class="loc-mode-tabs" id="${p}-loc-mode-tabs">
+          <button type="button" class="loc-mode-btn active" data-mode="addr" onclick="setLocMode('${p}', 'addr')">건물/호수</button>
+          <button type="button" class="loc-mode-btn" data-mode="org" onclick="setLocMode('${p}', 'org')">소속 단체</button>
+        </div>
+        <div id="${p}-loc-fields-addr" class="loc-fields-row" style="margin-top:12px">
+          <div>
+            <label>건물 *</label>
+            <select id="${p}-building" onchange="onBuildingChange('${p}')">
+              ${BUILDINGS.map(b => `<option value="${b}">${b}</option>`).join('')}
+              <option value="${CUSTOM}"> 기타(직접입력)</option>
+            </select>
+            <input type="text" id="${p}-building-custom" placeholder="건물명 입력" style="display:none; margin-top:6px;">
+          </div>
+          <div>
+            <label>호수 *</label>
+            <input type="text" id="${p}-unit" placeholder="101호">
+          </div>
+        </div>
+        <div id="${p}-loc-fields-org" style="display:none; margin-top:12px">
+          <label>소속 단체 *</label>
+          <input type="text" id="${p}-org" placeholder="예: 임베디드컴퓨팅 연구실">
+        </div>`;
+      locMode[p] = 'addr';
+    }
+
+    function setLocMode(p, mode) {
+      locMode[p] = mode;
+      $(`${p}-loc-mode-tabs`).querySelectorAll('.loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+      $(`${p}-loc-fields-addr`).style.display = mode === 'addr' ? '' : 'none';
+      $(`${p}-loc-fields-org`).style.display = mode === 'org' ? '' : 'none';
+    }
+
+    function onBuildingChange(p) {
+      $(`${p}-building-custom`).style.display = $(`${p}-building`).value === CUSTOM ? '' : 'none';
+    }
+
+    // 현재 모드에 따라 { building, unit, org } — 안 쓰는 쪽은 '' (서버 validate_location이 NULL로 정리)
+    function readLocation(p) {
+      if (locMode[p] === 'org') return { building: '', unit: '', org: $(`${p}-org`).value.trim() };
+      const sel = $(`${p}-building`).value;
+      return {
+        building: sel === CUSTOM ? $(`${p}-building-custom`).value.trim() : sel,
+        unit: $(`${p}-unit`).value.trim(),
+        org: ''
+      };
+    }
+
+    // 값에 맞춰 모드·필드를 채운다. 전부 비어 있으면 기본 상태(건물/호수, 첫 건물)로 리셋
+    function fillLocation(p, building, unit, org) {
+      const sel = $(`${p}-building`);
+      const custom = $(`${p}-building-custom`);
+      if (building && unit) {
+        const preset = BUILDINGS.includes(building);
+        sel.value = preset ? building : CUSTOM;
+        custom.value = preset ? '' : building;
+        $(`${p}-unit`).value = unit;
+        $(`${p}-org`).value = '';
+        setLocMode(p, 'addr');
+      } else {
+        sel.value = BUILDINGS[0];
+        custom.value = '';
+        $(`${p}-unit`).value = '';
+        $(`${p}-org`).value = org || '';
+        setLocMode(p, org ? 'org' : 'addr');
+      }
+      onBuildingChange(p);
+    }
+
     // ── 초기화 ──────────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
-      // 오늘 날짜 기본값
-      document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
+      document.querySelectorAll('.loc-block').forEach(renderLocationBlock);
+      $('f-date').value = today();
       loadMails();
       loadPersons();
 
@@ -981,105 +1003,79 @@
       // 이 탭으로 돌아올 때마다 갱신 (상시 폴링은 하루에 한 번 몰아서 등록하는
       // 사용 패턴에 안 맞고 자원 낭비라 뺌)
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          loadMails(document.getElementById('searchInput').value.trim());
-        }
+        if (document.visibilityState === 'visible') loadMails();
       });
 
-      //기타 건물 입력 시 칸 보이게
-      document.getElementById('f-building').addEventListener('change', e => {
-        document.getElementById('f-building-custom').style.display =
-          e.target.value === '__custom__' ? '' : 'none';
-      });
-      document.getElementById('em-building').addEventListener('change', e => {
-        document.getElementById('em-building-custom').style.display =
-          e.target.value === '__custom__' ? '' : 'none';
-      });
-
-      // 탭 클릭
       document.querySelectorAll('.tab').forEach(btn => {
         btn.addEventListener('click', () => {
           activeTab = btn.dataset.tab;
-          document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-          btn.classList.add('active');
-          document.getElementById('panel-일반우편').style.display = activeTab === '일반우편' ? '' : 'none';
-          document.getElementById('panel-등기우편').style.display = activeTab === '등기우편' ? '' : 'none';
-          document.getElementById('panel-수신인').style.display = activeTab === '수신인' ? '' : 'none';
+          document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === btn));
+          ['일반우편', '등기우편', '수신인'].forEach(t => { $(`panel-${t}`).style.display = t === activeTab ? '' : 'none'; });
           if (activeTab === '수신인') loadPersons();
         });
       });
 
-      // 검색
+      // 검색은 프런트 하이라이트라 서버 재요청 없이 캐시로 재렌더
       let debounce;
-      document.getElementById('searchInput').addEventListener('input', e => {
+      $('searchInput').addEventListener('input', () => {
         clearTimeout(debounce);
-        debounce = setTimeout(() => loadMails(e.target.value.trim()), 250);
+        debounce = setTimeout(renderMails, 250);
       });
 
-      // f-name 입력 이벤트
       let nameDebounce;
-      document.getElementById('f-name').addEventListener('input', e => {
+      $('f-name').addEventListener('input', e => {
         clearTimeout(nameDebounce);
-        const kw = e.target.value.trim();
-        nameDebounce = setTimeout(() => showPersonSuggest(kw), 200);
+        nameDebounce = setTimeout(() => showPersonSuggest(e.target.value.trim()), 200);
       });
 
-      // 바깥 클릭 시 드롭다운 닫기
       document.addEventListener('click', e => {
         if (!e.target.closest('#f-name') && !e.target.closest('#person-suggest')) {
-          document.getElementById('person-suggest').style.display = 'none';
+          $('person-suggest').style.display = 'none';
         }
       });
-
     });
 
-    // ── 데이터 로드 ─────────────────────────────────────────
-    let mailIndex = {};   // id → mail row 캐시 (수정 모달에서 조회용)
-
-    async function loadMails(search = '') {
+    // ── 데이터 로드 / 렌더 ────────────────────────────────────
+    async function loadMails() {
       const res = await fetch('/api/mails');
-      const data = await res.json();
+      mailData = await res.json();
 
       mailIndex = {};
-      [...(data['일반'] || []), ...(data['등기'] || [])].forEach(m => { mailIndex[m.id] = m; });
+      [...mailData['일반'], ...mailData['등기']].forEach(m => { mailIndex[m.id] = m; });
 
       // 더 이상 존재하지 않는 우편물의 선택 상태·그룹 펼침 상태는 제거
       selectedMailIds.forEach(id => { if (!mailIndex[id]) selectedMailIds.delete(id); });
       const liveIdents = new Set(Object.values(mailIndex).map(groupIdent));
       openGroups.forEach(ident => { if (!liveIdents.has(ident)) openGroups.delete(ident); });
+
+      renderMails();
+    }
+
+    function renderMails() {
+      const search = searchTerm();
       groupIdentByKey = {};
-
-      renderTable('tbody-일반', data['일반'] || [], search);
-      renderTable('tbody-등기', data['등기'] || [], search);
-      document.getElementById('cnt-일반').textContent = (data['일반'] || []).length;
-      document.getElementById('cnt-등기').textContent = (data['등기'] || []).length;
-
-      updateTabAlert('일반우편', data['일반'] || [], search);
-      updateTabAlert('등기우편', data['등기'] || [], search);
-
+      for (const type of ['일반', '등기']) {
+        renderTable(`tbody-${type}`, mailData[type], search);
+        $(`cnt-${type}`).textContent = mailData[type].length;
+        updateTabAlert(`${type}우편`, mailData[type], search);
+      }
       updateHlButton();
       updateBulkBar();
     }
 
     function updateTabAlert(tabName, rows, search) {
       const tabBtn = document.querySelector(`.tab[data-tab="${tabName}"]`);
-      if (!tabBtn) return;
-
-      const existing = tabBtn.querySelector('.tab-alert');
-      if (existing) existing.remove();
-
+      tabBtn.querySelector('.tab-alert')?.remove();
       if (!search) return;
-
-      const kw = search.trim().toLowerCase();
-      const hasMatch = rows.some(r => r.name.toLowerCase().includes(kw));
-
-      if (hasMatch) {
+      const kw = search.toLowerCase();
+      if (rows.some(r => r.name.toLowerCase().includes(kw))) {
         const alertSpan = document.createElement('span');
         alertSpan.className = 'tab-alert';
         alertSpan.textContent = '!';
         tabBtn.appendChild(alertSpan);
       }
     }
+
     // ── 그룹화 헬퍼 (person + size 단위) ─────────────────────
     // ident: 그룹의 내용 식별자(재렌더 후에도 같은 그룹을 가리킴) — 펼침 상태 보관용
     // key:   셀렉터/ID/onclick용 "{tbodyId}-g{순번}" (이름 문자열을 DOM 식별자로 쓰지 않기 위함)
@@ -1130,15 +1126,15 @@
       return { b: '<span style="color:var(--muted)">위치 미상</span>', u: '' };
     }
 
-    function renderTable(tbodyId, rows, searchTerm = '') {
-      const tbody = document.getElementById(tbodyId);
+    function renderTable(tbodyId, rows, search = '') {
+      const tbody = $(tbodyId);
       if (!rows.length) {
         tbody.innerHTML = '<tr><td colspan="8"><div class="empty">우편물이 없습니다</div></td></tr>';
         return;
       }
 
       const groups = groupRows(rows, tbodyId);
-      const kw = searchTerm.trim().toLowerCase();
+      const kw = search.toLowerCase();
 
       tbody.innerHTML = groups.map(g => {
         const isMatch = kw && g.name.toLowerCase().includes(kw);
@@ -1207,195 +1203,85 @@
       });
     }
 
-    // ── 하이라이트 버튼 상태 ────────────────────────────────
-    function updateHlButton() {
-      const cnt = Object.values(mailIndex).filter(m => m.is_new).length;
-      const btn = document.getElementById('doneBtn');
-      const badge = document.getElementById('hlCount');
-      btn.disabled = cnt === 0;
-      if (cnt > 0) {
-        badge.textContent = cnt;
-        badge.style.display = '';
-      } else {
-        badge.style.display = 'none';
-      }
+    // ── 하단 바 버튼 상태 ─────────────────────────────────────
+    function setCountButton(btnId, badgeId, cnt) {
+      $(btnId).disabled = cnt === 0;
+      $(badgeId).textContent = cnt;
+      $(badgeId).style.display = cnt > 0 ? '' : 'none';
     }
+    const updateHlButton = () => setCountButton('doneBtn', 'hlCount', Object.values(mailIndex).filter(m => m.is_new).length);
+    const updateBulkBar = () => setCountButton('bulkDistributeBtn', 'bulkCount', selectedMailIds.size);
+
     // ── 그룹 펼침/접힘 ────────────────────────────────────────
     function toggleGroup(key) {
-      const detailRows = document.querySelectorAll(`tr[data-group="${key}"]`);
-      const caret = document.getElementById(`caret-${key}`);
       const ident = groupIdentByKey[key];
       const isOpen = openGroups.has(ident);
-
       if (isOpen) openGroups.delete(ident); else openGroups.add(ident);
-      detailRows.forEach(row => {
-        row.style.display = isOpen ? 'none' : '';
-      });
-      if (caret) caret.classList.toggle('open', !isOpen);
+      document.querySelectorAll(`tr[data-group="${key}"]`).forEach(row => { row.style.display = isOpen ? 'none' : ''; });
+      $(`caret-${key}`)?.classList.toggle('open', !isOpen);
     }
 
-    // ── 등록 모달 ───────────────────────────────────────────
-    let addLocMode = 'addr';
-    function setLocMode(mode) {
-      addLocMode = mode;
-      document.querySelectorAll('#addModal .loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-      document.getElementById('loc-fields-addr').style.display = mode === 'addr' ? '' : 'none';
-      document.getElementById('loc-fields-org').style.display = mode === 'org' ? '' : 'none';
+    // ── 우편물 등록 / 수정 ────────────────────────────────────
+    function readMailForm(p) {
+      return {
+        name: $(`${p}-name`).value.trim(),
+        ...readLocation(p),
+        mail_type: $(`${p}-type`).value,
+        size: $(`${p}-size`).value,
+        sender: $(`${p}-sender`).value.trim(),
+        received_at: $(`${p}-date`).value
+      };
     }
 
-    function openAddModal() {
-      resetAddForm();
-      document.getElementById('addModal').classList.add('open');
-      document.getElementById('f-name').focus();
-    }
-    function closeAddModal() {
-      document.getElementById('addModal').classList.remove('open');
-    }
-
-    async function submitMail() {
-      const name = document.getElementById('f-name').value.trim();
-      let building = '', unit = '', org = '';
-      if (addLocMode === 'addr') {
-        const buildingSelect = document.getElementById('f-building').value;
-        building = buildingSelect === '__custom__'
-          ? document.getElementById('f-building-custom').value.trim()
-          : buildingSelect;
-        unit = document.getElementById('f-unit').value.trim();
-      } else {
-        org = document.getElementById('f-org').value.trim();
-      }
-      const mailType = document.getElementById('f-type').value;
-      const size = document.getElementById('f-size').value;
-      const sender = document.getElementById('f-sender').value.trim();
-      const date = document.getElementById('f-date').value;
-
-      if (!name) { alert('이름은 필수입니다.'); return; }
-      if (addLocMode === 'addr' && (!building || !unit)) {
-        alert('건물, 호수는 필수입니다.');
-        return;
-      }
-      if (addLocMode === 'org' && !org) {
-        alert('소속 단체는 필수입니다.');
-        return;
-      }
-
-      const res = await fetch('/api/mails', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, building, unit, org, mail_type: mailType, size, sender, received_at: date })
-      });
-
-      if (!res.ok) { alert('등록 실패'); return; }
-      await res.json();
-
-      personCache = [];  // 새 사람이 추가됐을 수 있으니 캐시 비우기
-
-      resetAddForm();
-      closeAddModal();
-      loadMails(document.getElementById('searchInput').value.trim());
+    // 검증은 서버가 하고(400/422), 프런트는 그 메시지를 그대로 보여준다
+    async function sendJson(url, method, body, fallback) {
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (!res.ok) { alert(await errorMessage(res, fallback)); return false; }
+      return true;
     }
 
     // 등록 폼을 완전히 초기 상태로 되돌린다 (다음 우편물이 이전 입력값을 물려받지 않도록)
     function resetAddForm() {
-      document.getElementById('f-name').value = '';
-      document.getElementById('f-building').value = '우정정보관';
-      document.getElementById('f-building-custom').value = '';
-      document.getElementById('f-building-custom').style.display = 'none';
-      document.getElementById('f-unit').value = '';
-      document.getElementById('f-org').value = '';
-      document.getElementById('f-sender').value = '';
-      document.getElementById('f-size').value = 'S';
-      document.getElementById('f-type').value = '일반';
-      document.getElementById('f-date').value = new Date().toISOString().slice(0, 10);
-      setLocMode('addr');
+      $('f-name').value = '';
+      $('f-sender').value = '';
+      $('f-size').value = 'S';
+      $('f-type').value = '일반';
+      $('f-date').value = today();
+      fillLocation('f', '', '', '');
     }
 
-    // ── 우편물 수정 모달 ─────────────────────────────────────
-    let emLocMode = 'addr';
-    function setEmLocMode(mode) {
-      emLocMode = mode;
-      document.querySelectorAll('#editMailModal .loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-      document.getElementById('em-loc-fields-addr').style.display = mode === 'addr' ? '' : 'none';
-      document.getElementById('em-loc-fields-org').style.display = mode === 'org' ? '' : 'none';
+    function openAddModal() {
+      resetAddForm();
+      openModal('addModal');
+      $('f-name').focus();
+    }
+
+    async function submitMail() {
+      if (!await sendJson('/api/mails', 'POST', readMailForm('f'), '등록 실패')) return;
+      personCache = [];  // 새 사람이 추가됐을 수 있으니 캐시 비우기
+      resetAddForm();
+      closeModal('addModal');
+      loadMails();
     }
 
     function openEditMailModal(mailId) {
       const m = mailIndex[mailId];
       if (!m) return;
-
-      document.getElementById('em-id').value = m.id;
-      document.getElementById('em-name').value = m.name;
-      document.getElementById('em-type').value = m.mail_type;
-      document.getElementById('em-size').value = m.size;
-      document.getElementById('em-sender').value = m.sender || '';
-      document.getElementById('em-date').value = m.received_at || '';
-
-      const buildingSelect = document.getElementById('em-building');
-      const customInput = document.getElementById('em-building-custom');
-      if (m.building && m.unit) {
-        setEmLocMode('addr');
-        const matchOption = Array.from(buildingSelect.options).some(opt => opt.value === m.building);
-        if (matchOption) {
-          buildingSelect.value = m.building;
-          customInput.style.display = 'none';
-          customInput.value = '';
-        } else {
-          buildingSelect.value = '__custom__';
-          customInput.style.display = '';
-          customInput.value = m.building;
-        }
-        document.getElementById('em-unit').value = m.unit;
-      } else {
-        setEmLocMode('org');
-        document.getElementById('em-org').value = m.org || '';
-      }
-
-      document.getElementById('editMailModal').classList.add('open');
-    }
-
-    function closeEditMailModal() {
-      document.getElementById('editMailModal').classList.remove('open');
+      $('em-id').value = m.id;
+      $('em-name').value = m.name;
+      $('em-type').value = m.mail_type;
+      $('em-size').value = m.size;
+      $('em-sender').value = m.sender || '';
+      $('em-date').value = m.received_at || '';
+      fillLocation('em', m.building, m.unit, m.org);
+      openModal('editMailModal');
     }
 
     async function submitEditMail() {
-      const id = document.getElementById('em-id').value;
-      const name = document.getElementById('em-name').value.trim();
-      let building = '', unit = '', org = '';
-      if (emLocMode === 'addr') {
-        const buildingSelect = document.getElementById('em-building').value;
-        building = buildingSelect === '__custom__'
-          ? document.getElementById('em-building-custom').value.trim()
-          : buildingSelect;
-        unit = document.getElementById('em-unit').value.trim();
-      } else {
-        org = document.getElementById('em-org').value.trim();
-      }
-      const mailType = document.getElementById('em-type').value;
-      const size = document.getElementById('em-size').value;
-      const sender = document.getElementById('em-sender').value.trim();
-      const date = document.getElementById('em-date').value;
-
-      if (!name) { alert('이름은 필수입니다.'); return; }
-      if (emLocMode === 'addr' && (!building || !unit)) {
-        alert('건물, 호수는 필수입니다.');
-        return;
-      }
-      if (emLocMode === 'org' && !org) {
-        alert('소속 단체는 필수입니다.');
-        return;
-      }
-
-      const res = await fetch(`/api/mails/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, building, unit, org, mail_type: mailType, size, sender, received_at: date })
-      });
-
-      if (!res.ok) { alert('수정 실패'); return; }
-
+      if (!await sendJson(`/api/mails/${$('em-id').value}`, 'PATCH', readMailForm('em'), '수정 실패')) return;
       personCache = [];  // 수신인 정보가 바뀌었을 수 있으니 자동완성 캐시 초기화
-      closeEditMailModal();
-      loadMails(document.getElementById('searchInput').value.trim());
+      closeModal('editMailModal');
+      loadMails();
       loadPersons();
     }
 
@@ -1404,17 +1290,15 @@
     // "수정" 버튼을 제외한 행 어디를 클릭해도 체크되도록 한다.
     function toggleRowCheckbox(e, row) {
       if (e.target.closest('.actions-cell') || e.target.tagName === 'INPUT') return;
-      const box = row.querySelector('input.mail-check');
-      if (box) box.click();
+      row.querySelector('input.mail-check')?.click();
     }
 
     // 그룹 요약 행은 행 클릭이 이미 펼침/접힘(toggleGroup)에 쓰이므로,
     // 체크박스가 있는 칸만 클릭해도 체크되도록 별도로 처리한다.
     function toggleCellCheckbox(e, td) {
-      e.stopPropagation();   // 그룹 행의 펼침/접힘(toggleGroup)으로 전파되지 않도록
+      e.stopPropagation();
       if (e.target.tagName === 'INPUT') return;  // 체크박스 자체를 클릭했으면 브라우저가 이미 처리함
-      const box = td.querySelector('input[type="checkbox"]');
-      if (box) box.click();
+      td.querySelector('input[type="checkbox"]')?.click();
     }
 
     function toggleMailSelect(id, checked) {
@@ -1432,26 +1316,12 @@
     // 그룹 내 개별 체크 변화를 그룹 요약행 체크박스(전체/부분선택)에 반영
     function syncGroupCheckboxes() {
       document.querySelectorAll('input.mail-check[data-group]').forEach(box => {
-        const key = box.dataset.group;
-        const children = document.querySelectorAll(`input.mail-check[data-group-of="${key}"]`);
+        const children = document.querySelectorAll(`input.mail-check[data-group-of="${box.dataset.group}"]`);
         const total = children.length;
         const checkedCount = Array.from(children).filter(cb => cb.checked).length;
         box.checked = total > 0 && checkedCount === total;
         box.indeterminate = checkedCount > 0 && checkedCount < total;
       });
-    }
-
-    function updateBulkBar() {
-      const cnt = selectedMailIds.size;
-      const btn = document.getElementById('bulkDistributeBtn');
-      const badge = document.getElementById('bulkCount');
-      btn.disabled = cnt === 0;
-      if (cnt > 0) {
-        badge.textContent = cnt;
-        badge.style.display = '';
-      } else {
-        badge.style.display = 'none';
-      }
     }
 
     async function bulkDistribute() {
@@ -1465,21 +1335,19 @@
         if (res && res.ok) selectedMailIds.delete(id); else failed++;
       }
       if (failed) alert(`${failed}건 배부 처리에 실패했습니다. (실패한 건은 체크 상태로 남아 있습니다)`);
-      updateBulkBar();
-      loadMails(document.getElementById('searchInput').value.trim());
+      loadMails();
     }
 
-
-    // ── 수신인 목록 로드 ────────────────────────────────────────
+    // ── 수신인 목록 ──────────────────────────────────────────
     async function loadPersons() {
       const res = await fetch('/api/persons');
       const data = await res.json();
 
-      document.getElementById('cnt-person').textContent = data.length;
+      $('cnt-person').textContent = data.length;
       personIndex = {};
       data.forEach(p => { personIndex[p.id] = p; });
 
-      const tbody = document.getElementById('tbody-person');
+      const tbody = $('tbody-person');
       if (!data.length) {
         tbody.innerHTML = `<tr><td colspan="5"><div class="empty">등록된 수신인이 없습니다</div></td></tr>`;
         return;
@@ -1511,73 +1379,32 @@
       if (!res || !res.ok) { alert('삭제에 실패했습니다.'); return; }
       personCache = [];
       loadPersons();
-      loadMails(document.getElementById('searchInput').value.trim());
-    }
-
-    let epLocMode = 'addr';
-    function setEpLocMode(mode) {
-      epLocMode = mode;
-      document.querySelectorAll('#editPersonModal .loc-mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-      document.getElementById('ep-loc-fields-addr').style.display = mode === 'addr' ? '' : 'none';
-      document.getElementById('ep-loc-fields-org').style.display = mode === 'org' ? '' : 'none';
+      loadMails();
     }
 
     function openEditPersonModal(id) {
       const p = personIndex[id];
       if (!p) return;
-      document.getElementById('ep-id').value = p.id;
-      document.getElementById('ep-name').value = p.name;
-      document.getElementById('ep-building').value = p.building || '';
-      document.getElementById('ep-unit').value = p.unit || '';
-      document.getElementById('ep-org').value = p.org || '';
-      setEpLocMode(p.org ? 'org' : 'addr');
-      document.getElementById('editPersonModal').classList.add('open');
-    }
-
-    function closeEditPersonModal() {
-      document.getElementById('editPersonModal').classList.remove('open');
+      $('ep-id').value = p.id;
+      $('ep-name').value = p.name;
+      fillLocation('ep', p.building, p.unit, p.org);
+      openModal('editPersonModal');
     }
 
     async function submitEditPerson() {
-      const id = document.getElementById('ep-id').value;
-      const name = document.getElementById('ep-name').value.trim();
-      let building = '', unit = '', org = '';
-      if (epLocMode === 'addr') {
-        building = document.getElementById('ep-building').value.trim();
-        unit = document.getElementById('ep-unit').value.trim();
-      } else {
-        org = document.getElementById('ep-org').value.trim();
-      }
-
-      if (!name) { alert('이름은 필수입니다.'); return; }
-      if (epLocMode === 'addr' && (!building || !unit)) {
-        alert('건물, 호수는 필수입니다.');
-        return;
-      }
-      if (epLocMode === 'org' && !org) {
-        alert('소속 단체는 필수입니다.');
-        return;
-      }
-
-      const res = await fetch(`/api/persons/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, building, unit, org })
-      });
-
-      if (!res.ok) { alert('수정 실패'); return; }
-
+      const body = { name: $('ep-name').value.trim(), ...readLocation('ep') };
+      if (!await sendJson(`/api/persons/${$('ep-id').value}`, 'PATCH', body, '수정 실패')) return;
       personCache = [];  // person 정보 바뀌었으니 자동완성 캐시도 초기화
-      closeEditPersonModal();
+      closeModal('editPersonModal');
       loadPersons();
-      loadMails(document.getElementById('searchInput').value.trim());
+      loadMails();
     }
 
+    // ── 수신인 자동완성 (등록 모달) ───────────────────────────
     async function showPersonSuggest(keyword) {
-      const box = document.getElementById('person-suggest');
+      const box = $('person-suggest');
       if (!keyword) { box.style.display = 'none'; return; }
 
-      // 캐시 없으면 최초 1회 로드
       if (personCache.length === 0) {
         const res = await fetch('/api/persons');
         personCache = await res.json();
@@ -1585,11 +1412,10 @@
 
       const kw = keyword.toLowerCase();
       const matches = personCache.filter(p => p.name.toLowerCase().includes(kw));
-
       if (!matches.length) { box.style.display = 'none'; return; }
 
       box.innerHTML = matches.map(p => {
-        const loc = (p.building && p.unit) ? [p.building, p.unit].join(' ') : (p.org || '');
+        const loc = (p.building && p.unit) ? `${p.building} ${p.unit}` : (p.org || '');
         return `
       <div class="suggest-item" onclick="selectPerson(${p.id})">
         <span class="s-name">${escapeHtml(p.name)}</span>
@@ -1602,45 +1428,16 @@
     function selectPerson(id) {
       const p = personCache.find(x => x.id === id);
       if (!p) return;
-      const { name, building, unit, org } = p;
-      document.getElementById('f-name').value = name;
-
-      if (building && unit) {
-        setLocMode('addr');
-        const buildingSelect = document.getElementById('f-building');
-        const customInput = document.getElementById('f-building-custom');
-        const matchOption = Array.from(buildingSelect.options).some(opt => opt.value === building);
-        if (matchOption) {
-          buildingSelect.value = building;
-          customInput.style.display = 'none';
-          customInput.value = '';
-        } else {
-          buildingSelect.value = '__custom__';
-          customInput.style.display = '';
-          customInput.value = building;
-        }
-        document.getElementById('f-unit').value = unit;
-      } else {
-        setLocMode('org');
-        document.getElementById('f-org').value = org || '';
-      }
-
-      document.getElementById('person-suggest').style.display = 'none';
+      $('f-name').value = p.name;
+      fillLocation('f', p.building, p.unit, p.org);
+      $('person-suggest').style.display = 'none';
     }
-
-
 
     // ── 분류완료 (하이라이트 일괄 해제) ────────────────────
-    function openConfirm() {
-      document.getElementById('confirmModal').classList.add('open');
-    }
-    function closeConfirm() {
-      document.getElementById('confirmModal').classList.remove('open');
-    }
     async function clearHighlights() {
       await fetch('/api/mails/clear-highlights', { method: 'POST' });
-      closeConfirm();
-      loadMails(document.getElementById('searchInput').value.trim());
+      closeModal('confirmModal');
+      loadMails();
     }
   </script>
 </body>
