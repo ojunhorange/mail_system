@@ -17,9 +17,13 @@ mail_system/
 ├── main.py                  ← FastAPI 백엔드 전체 (라우트, DB 초기화, 교수 데이터) — 단일 모듈
 ├── requirements.txt
 ├── mail.db                   ← SQLite, 서버 첫 실행 시 자동 생성
-└── static/
-    ├── index.html            ← 우편물 등록/조회/배분 + 수신인 관리 (탭 UI, 인라인 CSS/JS)
-    └── professors.html       ← 교수 우편함 위치 검색 (별도 페이지, index.html과 코드 공유 없음)
+├── static/
+│   ├── index.html            ← 우편물 등록/조회/배분 + 수신인 관리 (탭 UI, 인라인 CSS/JS)
+│   └── professors.html       ← 교수 우편함 위치 검색 (별도 페이지, index.html과 코드 공유 없음)
+└── extension/                ← Chrome 확장(별도 배포물, mail_system과 코드 공유 없이 fetch로만 연동)
+    ├── manifest.json         ← MV3, host_permissions: mail.korea.ac.kr(content script) + localhost:8000(popup fetch)
+    ├── popup.html / popup.js ← 팝업 폼(수신인/발신인/종류/크기/위치) — index.html과 같은 디자인 토큰, 같은 person-suggest 자동완성 로직을 이식해 사용
+    └── content.js            ← mail.korea.ac.kr 작성 화면(SPA, iframe 에디터)에 제목/본문 자동 채움
 ```
 
 ## 데이터 모델
@@ -56,7 +60,7 @@ mail_system/
 4. ~~README `?search=` 명세 불일치, 죽은 `#panel-search` UI~~ — **완료.** `static/index.html`에서 어떤 탭 전환 경로로도 표시되지 않던 `#panel-search` 블록(`tbody-search-일반`/`tbody-search-등기`)과 어디서도 읽히지 않던 `searchMode` 변수를 제거함. README API 표에서 미구현 `?search=` 파라미터 항목을 지우고, 검색이 실제로는 프런트엔드 하이라이트로 동작한다는 점과 PATCH `/api/mails/{id}` 존재를 반영. (`MailDelete` 미사용 Pydantic 모델은 이전 작업에서 제거함)
 5. ~~교수님 성함 수정 불가~~ — **완료.** `PROFESSORS`(파이썬 하드코딩 리스트)를 `professor` DB 테이블로 옮기고 `PATCH /api/professors/{id}` 추가 (위 데이터 모델·API 참고). `static/professors.html`에 이름 수정 UI 추가: 칸에 마우스를 올리면 뜨는 ✎ 아이콘 클릭 또는 칸 더블클릭 → `prompt()`로 성함 입력받아 PATCH(별도 모달 없이 최소 구현). 검색 결과에도 "✎ 이름 수정" 버튼을 추가해 그리드를 직접 스크롤해 찾지 않고도 수정 가능.
    - (참고) 클릭해서 자리를 옮기는 "이동 모드" UI도 한 차례 구현했었으나 불필요하다는 피드백으로 제거함 — 백엔드 `PATCH`는 여전히 사물함 범위·자리 중복을 검증하지만(어떤 PATCH든 안전하도록), 프런트엔드에는 위치를 바꾸는 진입점이 없다. 위치를 바꿔야 하면 DB를 직접 수정하거나 추후 다시 논의.
-6. **(다음 작업, 미시작)** 메일 수신 → 우편 등록 파이프라인 자동화 — 지금은 우편물이 도착하면 사람이 직접 등록 모달을 열어 이름/위치/종류/크기/발신자/수령일을 입력해야 한다. 메일(이메일) 수신을 트리거로 삼아 `POST /api/mails` 등록까지 자동으로 이어지게 만드는 것이 목표. 아직 방식 미정 — 어떤 메일을 트리거로 볼지(택배사 도착 안내 메일 등), 메일 본문에서 이름/위치 등을 어떻게 파싱할지, 자동 등록 전에 확인 단계를 둘지 등은 다음 세션에서 구체화 필요.
+6. ~~우편 도착 안내 메일 발송 → 우편 등록 파이프라인 자동화~~ — **완료.** 처음엔 "메일 수신을 트리거로 삼아 자동 등록"하는 방향(택배사 도착 안내 메일을 파싱하는 등)으로 적어뒀었으나, 실제 의도는 반대 방향이었다: 우편물이 도착하면 행정실 근로장학생이 수신인에게 "우편 도착 안내" 메일을 **보내는** 시점에, 그 입력 한 번으로 (1) 웹메일 작성 화면의 제목/본문도 채우고 (2) mail_system DB에도 동시에 등록되게 하는 것. `extension/` (Chrome 확장, MV3)으로 구현함 — popup에서 수신인/발신인/종류/크기/위치를 입력해 "입력" 버튼을 누르면 `content.js`가 `mail.korea.ac.kr` 작성 화면(SPA, iframe 에디터)의 제목·본문을 채우는 동시에 `popup.js`가 `POST /api/mails`로 DB 등록도 수행 (서로 독립적으로 동작, 하나가 실패해도 다른 하나에 영향 없음). popup 폼은 `static/index.html` 등록 모달과 같은 디자인 토큰(색상/둥근 모서리)을 쓰고, 수신인 이름 입력 시 `GET /api/persons` 기반 자동완성(이름 → 건물/호수 또는 소속단체 자동 채움)도 서버 쪽 로직을 이식해 동일하게 제공.
 
 ## 작업 시 주의
 
