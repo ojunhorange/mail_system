@@ -14,14 +14,14 @@
       --border: #E2DED8;
       --text: #1A1917;
       --muted: #7C7870;
-      --accent: #2D6BE4;
-      --accent-lt: #EBF1FC;
+      --accent: #790030;
+      --accent-lt: #F1E5EA;
       --hl: #FFF3CD;
       --hl-border: #E6A817;
       --danger: #D94F3D;
-      --s-color: #2D6BE4;
-      --m-color: #7C3AED;
-      --l-color: #D94F3D;
+      --s-color: #1C211F;
+      --m-color: #E9E7E5;
+      --l-color: #F1E5EA;
       --radius: 8px;
       --shadow: 0 1px 4px rgba(0, 0, 0, .08);
     }
@@ -101,7 +101,7 @@
     main {
       max-width: 900px;
       margin: 0 auto;
-      padding: 24px 16px 120px;
+      padding: 24px 16px 150px;
     }
 
     /* ── 탭 + 검색창 (한 행, 같은 높이) ── */
@@ -212,17 +212,17 @@
     }
 
     .badge-S {
-      background: #EBF1FC;
+      background: #FAEBD7;
       color: var(--s-color);
     }
 
     .badge-M {
-      background: #F0EBFF;
+      background: #1C211F;
       color: var(--m-color);
     }
 
     .badge-L {
-      background: #FDECEA;
+      background: #790030;
       color: var(--l-color);
     }
 
@@ -355,12 +355,12 @@
     }
 
     .btn-success {
-      background: #1A7F55;
-      color: #fff;
+      background: #FAEBD7;
+      color: #1C211F;
     }
 
     .btn-success:hover {
-      opacity: .88;
+      background: #E6D7C3;
     }
 
     .btn-success:disabled {
@@ -474,10 +474,9 @@
       margin-left: 6px;
     }
 
-    .hl-count {
-      background: var(--hl);
-      color: #8a6400;
-      border: 1px solid var(--hl-border);
+    .count-badge-dark {
+      background: #1C211F;
+      color: #E9E7E5;
     }
 
     tr.group-summary {
@@ -747,10 +746,10 @@
   <div class="bottom-bar">
     <button class="btn btn-primary" onclick="openAddModal()">+ 우편물 등록</button>
     <button class="btn btn-success" id="bulkDistributeBtn" onclick="bulkDistribute()" disabled>
-      📮 배부완료 <span class="count-badge" id="bulkCount" style="display:none"></span>
+      배부완료 <span class="count-badge count-badge-dark" id="bulkCount" style="display:none"></span>
     </button>
     <button class="btn btn-success" id="doneBtn" onclick="openConfirm()" disabled>
-      ✅ 분류 완료 <span class="count-badge hl-count" id="hlCount" style="display:none"></span>
+      분류완료 <span class="count-badge count-badge-dark" id="hlCount" style="display:none"></span>
     </button>
   </div>
 
@@ -934,10 +933,10 @@
   </div>
 
 
-  <!-- ── 분류 완료 확인 모달 ── -->
+  <!-- ── 분류완료 확인 모달 ── -->
   <div class="modal-backdrop" id="confirmModal">
     <div class="modal confirm-modal">
-      <h2>분류 완료</h2>
+      <h2>분류완료</h2>
       <p>우편물의 하이라이트를 모두 해제합니다.<br>계속하시겠습니까?</p>
       <div class="modal-actions">
         <button class="btn btn-cancel" onclick="closeConfirm()">취소</button>
@@ -948,7 +947,7 @@
 
   <script>
     // ── 상태 ────────────────────────────────────────────────
-    // 하이라이트(분류 전 표시)는 서버의 mail.is_new 값을 그대로 따른다 (분류 완료 시 서버에서 일괄 해제)
+    // 하이라이트(분류 전 표시)는 서버의 mail.is_new 값을 그대로 따른다 (분류완료 시 서버에서 일괄 해제)
     let selectedMailIds = new Set(); // 배부완료 대상으로 체크한 mail.id
     let activeTab = '일반우편';
     let personCache = [];
@@ -1358,7 +1357,7 @@
       loadPersons();
     }
 
-    // ── 배부 완료(체크박스로 선택 후 일괄 처리) ────────────────
+    // ── 배부완료(체크박스로 선택 후 일괄 처리) ────────────────
     // 개별 우편물 한 건을 나타내는 행(단일 행 · 그룹 펼침 상세 행)은
     // "수정" 버튼을 제외한 행 어디를 클릭해도 체크되도록 한다.
     function toggleRowCheckbox(e, row) {
@@ -1576,7 +1575,7 @@
 
 
 
-    // ── 분류 완료 (하이라이트 일괄 해제) ────────────────────
+    // ── 분류완료 (하이라이트 일괄 해제) ────────────────────
     function openConfirm() {
       document.getElementById('confirmModal').classList.add('open');
     }
