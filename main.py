@@ -2,7 +2,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, Literal
+from contextlib import contextmanager
 import sqlite3
 import os
 import calendar
@@ -20,6 +21,14 @@ def get_db():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row #sqlite3.Row 객체 (dictionary 접근이 가능)
     return conn
+
+@contextmanager
+def db():
+    conn = get_db()
+    try:
+        yield conn
+    finally:
+        conn.close()
 
 PERSON_SCHEMA = """
     CREATE TABLE IF NOT EXISTS person (
@@ -94,8 +103,7 @@ def seed_professors(conn):
         )
 
 def init_db():
-    conn = get_db()
-    try:
+    with db() as conn:
         migrate_old_person_schema(conn)
         migrate_mail_schema(conn)
         conn.executescript(PERSON_SCHEMA)
@@ -121,22 +129,34 @@ def init_db():
         """)
         seed_professors(conn)
         conn.commit()
-    finally:
-        conn.close()
 
 # PROFESSORS_SEED(파일 하단에 정의됨)가 정의된 뒤에 호출돼야 하므로 init_db() 호출은 파일 맨 끝에 있다.
 
 # ── Pydantic 모델 ──────────────────────────────────────────
-#강제 타입 지정 
-class MailCreate(BaseModel):
+# 허용값이 정해진 필드는 Literal로 — 잘못된 값은 DB CHECK 위반(500)이 아니라 요청 파싱 단계에서 422로 거부된다
+class MailBody(BaseModel):
     name: str
     building: Optional[str] = None
     unit: Optional[str] = None
     org: Optional[str] = None       # 소속 단체 (건물/호수를 모를 때)
-    mail_type: str   # 일반 | 등기
-    size: str        # S | M | L
+    mail_type: Literal['일반', '등기']
+    size: Literal['S', 'M', 'L']
     sender: Optional[str] = None
-    received_at: Optional[str] = None  # YYYY-MM-DD
+    received_at: Optional[str] = None  # YYYY-MM-DD (비면 오늘)
+
+
+class PersonBody(BaseModel):
+    name: str
+    building: Optional[str] = None
+    unit: Optional[str] = None
+    org: Optional[str] = None
+
+
+class ProfessorBody(BaseModel):
+    name: str
+    box: Literal['6x5', '12x5']
+    row: int
+    col: int
 
 
 def validate_name(name):
@@ -171,7 +191,13 @@ def six_months_cutoff():
     last_day = calendar.monthrange(year, month)[1]
     return date(year, month, min(today.day, last_day)).isoformat()
 
-# ── 정렬 헬퍼 ─────────────────────────────────────────────
+# ── 조회/정렬 헬퍼 ─────────────────────────────────────────
+MAIL_SELECT = """
+    SELECT m.id, p.name, p.building, p.unit, p.org,
+           m.mail_type, m.size, m.sender, m.received_at, m.created_at, m.is_new
+    FROM mail m JOIN person p ON p.id = m.person_id
+"""
+
 SIZE_ORDER = {"S": 0, "M": 1, "L": 2}
 
 def sort_key(row):
@@ -193,14 +219,8 @@ def list_mails():
     (프런트엔드가 이 값으로 행 색상을 반전시킴).
     실제 삭제는 하지 않고 조회 시점에 계산만 하므로, 별도 스케줄러 없이 서버가 켜져서
     이 API가 호출될 때마다 최신 기준으로 다시 계산된다."""
-    conn = get_db()
-    rows = conn.execute("""
-        SELECT m.id, p.name, p.building, p.unit, p.org,
-               m.mail_type, m.size, m.sender, m.received_at, m.created_at, m.is_new
-        FROM mail m
-        JOIN person p ON p.id = m.person_id
-    """).fetchall()
-    conn.close()
+    with db() as conn:
+        rows = conn.execute(MAIL_SELECT).fetchall()
 
     data = [dict(r) for r in rows]
     cutoff = six_months_cutoff()
@@ -227,61 +247,39 @@ def upsert_person(conn, name, building, unit, org):
 
 
 def fetch_mail_row(conn, mail_id):
-    return conn.execute("""
-        SELECT m.id, p.name, p.building, p.unit, p.org,
-               m.mail_type, m.size, m.sender, m.received_at, m.created_at, m.is_new
-        FROM mail m JOIN person p ON p.id = m.person_id
-        WHERE m.id = ?
-    """, (mail_id,)).fetchone()
+    return conn.execute(MAIL_SELECT + " WHERE m.id = ?", (mail_id,)).fetchone()
+
+
+def mail_fields(body: MailBody):
+    """등록/수정 공통: 이름·위치 검증 후 (name, building, unit, org, received_at)."""
+    name = validate_name(body.name)
+    building, unit, org = validate_location(body.building, body.unit, body.org)
+    received = body.received_at or date.today().isoformat()
+    return name, building, unit, org, received
 
 
 @app.post("/api/mails")
-def create_mail(body: MailCreate): #body는 아마 우편물 추가에서 입력한 정보인 듯
+def create_mail(body: MailBody):
     """우편물 등록. person이 없으면 자동 생성."""
-    today = date.today().isoformat() #날짜객체를 YYYY-MM-DD의 str
-    received = body.received_at or today #앞의 값이 존재하면 앞의 값 사용 아니면 뒤의 값
+    name, building, unit, org, received = mail_fields(body)
 
-    name = validate_name(body.name)
-    building, unit, org = validate_location(body.building, body.unit, body.org)
-
-    conn = get_db()
-    try:
+    with db() as conn:
         person_id = upsert_person(conn, name, building, unit, org)
         cursor = conn.execute("""
             INSERT INTO mail (person_id, mail_type, size, sender, received_at)
             VALUES (?, ?, ?, ?, ?)
         """, (person_id, body.mail_type, body.size, body.sender, received))
         conn.commit()  # person 생성과 mail 등록을 한 트랜잭션으로
-
-        #위에서 삽입한 mail의 id모름 -> sequential 증가 = last row의 id
-        row = fetch_mail_row(conn, cursor.lastrowid)
-        return dict(row)
-    finally:
-        conn.close()
-
-
-class MailUpdate(BaseModel):
-    name: str
-    building: Optional[str] = None
-    unit: Optional[str] = None
-    org: Optional[str] = None
-    mail_type: str
-    size: str
-    sender: Optional[str] = None
-    received_at: Optional[str] = None
+        return dict(fetch_mail_row(conn, cursor.lastrowid))
 
 
 @app.patch("/api/mails/{mail_id}")
-def update_mail(mail_id: int, body: MailUpdate):
+def update_mail(mail_id: int, body: MailBody):
     """잘못 입력된 우편물 정보 수정. 수신인 정보가 바뀌면 person도 upsert."""
-    name = validate_name(body.name)
-    building, unit, org = validate_location(body.building, body.unit, body.org)
-    received = body.received_at or date.today().isoformat()
+    name, building, unit, org, received = mail_fields(body)
 
-    conn = get_db()
-    try:
-        existing = conn.execute("SELECT id FROM mail WHERE id=?", (mail_id,)).fetchone()
-        if not existing:
+    with db() as conn:
+        if not conn.execute("SELECT id FROM mail WHERE id=?", (mail_id,)).fetchone():
             raise HTTPException(status_code=404, detail="해당 우편물이 없습니다")
 
         person_id = upsert_person(conn, name, building, unit, org)
@@ -290,44 +288,33 @@ def update_mail(mail_id: int, body: MailUpdate):
             WHERE id=?
         """, (person_id, body.mail_type, body.size, body.sender, received, mail_id))
         conn.commit()
-
-        row = fetch_mail_row(conn, mail_id)
-        return dict(row)
-    finally:
-        conn.close()
+        return dict(fetch_mail_row(conn, mail_id))
 
 
 @app.delete("/api/mails/{mail_id}")
 def delete_mail(mail_id: int):
     """배분 완료 시 해당 우편물 삭제."""
-    conn = get_db()
-    try:
+    with db() as conn:
         result = conn.execute("DELETE FROM mail WHERE id=?", (mail_id,))
         conn.commit()
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="해당 우편물이 없습니다")
         return {"ok": True}
-    finally:
-        conn.close()
 
 
 @app.post("/api/mails/clear-highlights")
 def clear_highlights():
     """'분류 완료' — 모든 우편물의 하이라이트(is_new)를 일괄 해제."""
-    conn = get_db()
-    try:
+    with db() as conn:
         conn.execute("UPDATE mail SET is_new = 0")
         conn.commit()
         return {"ok": True}
-    finally:
-        conn.close()
 
 
 @app.get("/api/persons")
 def list_persons():
     """등록된 person 전체 목록 (이름 → 건물 → 호수 순 정렬, 보유 우편 수 포함)."""
-    conn = get_db()
-    try:
+    with db() as conn:
         rows = conn.execute("""
             SELECT p.id, p.name, p.building, p.unit, p.org,
                    COUNT(m.id) AS mail_count
@@ -337,68 +324,48 @@ def list_persons():
             ORDER BY p.name, p.building, p.org, p.unit
         """).fetchall()
         return [dict(r) for r in rows]
-    finally:
-        conn.close()
 
 
 @app.delete("/api/persons/{person_id}")
 def delete_person(person_id: int):
     """person 삭제 (소속 mail도 함께 삭제)."""
-    conn = get_db()
-    try:
+    with db() as conn:
         conn.execute("DELETE FROM mail WHERE person_id=?", (person_id,))
         result = conn.execute("DELETE FROM person WHERE id=?", (person_id,))
         conn.commit()
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="해당 수신인이 없습니다")
         return {"ok": True}
-    finally:
-        conn.close()
-
-class PersonUpdate(BaseModel):
-    name: str
-    building: Optional[str] = None
-    unit: Optional[str] = None
-    org: Optional[str] = None
 
 
 @app.patch("/api/persons/{person_id}")
-def update_person(person_id: int, body: PersonUpdate):
+def update_person(person_id: int, body: PersonBody):
     """person 정보 수정. 동일 (name,location_key) person이 이미 있으면 병합."""
-    conn = get_db()
-    try:
-        # 수정 대상 존재 확인
-        target = conn.execute("SELECT id FROM person WHERE id=?", (person_id,)).fetchone()
-        if not target:
+    name = validate_name(body.name)
+    building, unit, org = validate_location(body.building, body.unit, body.org)
+    key = compute_location_key(building, unit, org)
+
+    with db() as conn:
+        if not conn.execute("SELECT id FROM person WHERE id=?", (person_id,)).fetchone():
             raise HTTPException(status_code=404, detail="해당 수신인이 없습니다")
 
-        name = validate_name(body.name)
-        building, unit, org = validate_location(body.building, body.unit, body.org)
-        key = compute_location_key(building, unit, org)
-
-        # 동일한 (이름, location_key)를 가진 다른 person이 있는지 확인
+        # 동일한 (이름, location_key)를 가진 다른 person이 있으면 병합
         existing = conn.execute("""
             SELECT id FROM person
             WHERE name=? AND location_key=? AND id != ?
         """, (name, key, person_id)).fetchone()
 
         if existing:
-            # 병합: person_id의 모든 mail을 existing.id로 이전 후 person_id 삭제
-            conn.execute("""
-                UPDATE mail SET person_id=? WHERE person_id=?
-            """, (existing["id"], person_id))
+            conn.execute("UPDATE mail SET person_id=? WHERE person_id=?", (existing["id"], person_id))
             conn.execute("DELETE FROM person WHERE id=?", (person_id,))
             conn.commit()
             return {"ok": True, "merged_into": existing["id"]}
-        else:
-            # 단순 업데이트
-            conn.execute("""
-                UPDATE person SET name=?, building=?, unit=?, org=?, location_key=? WHERE id=?
-            """, (name, building, unit, org, key, person_id))
-            conn.commit()
-            return {"ok": True, "merged_into": person_id}
-    finally:
-        conn.close()
+
+        conn.execute("""
+            UPDATE person SET name=?, building=?, unit=?, org=?, location_key=? WHERE id=?
+        """, (name, building, unit, org, key, person_id))
+        conn.commit()
+        return {"ok": True, "merged_into": person_id}
 
 
 PROFESSORS_SEED = [
@@ -515,108 +482,71 @@ def root():
 def professors_page():
     return FileResponse(os.path.join(STATIC_DIR, "professors.html"), headers=NO_CACHE_HEADERS)
 
+PROFESSOR_SELECT = "SELECT id, name, box, row, col FROM professor"
+
+
 @app.get("/api/professors")
 def get_professors():
-    conn = get_db()
-    try:
-        rows = conn.execute("SELECT id, name, box, row, col FROM professor ORDER BY box, row, col").fetchall()
+    with db() as conn:
+        rows = conn.execute(PROFESSOR_SELECT + " ORDER BY box, row, col").fetchall()
         return [dict(r) for r in rows]
-    finally:
-        conn.close()
 
 
-class ProfessorCreate(BaseModel):
-    name: str
-    box: str
-    row: int
-    col: int
+def validate_professor(conn, body: ProfessorBody, exclude_id=None):
+    """성함·사물함 범위·자리 중복 검증. 정리된 성함을 돌려준다."""
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="성함을 입력해야 합니다")
+    rows, cols = BOX_DIMENSIONS[body.box]
+    if not (0 <= body.row < rows) or not (0 <= body.col < cols):
+        raise HTTPException(status_code=400, detail=f"{body.box} 사물함은 행 0~{rows-1}, 열 0~{cols-1} 범위여야 합니다")
+
+    occupant = conn.execute(
+        "SELECT name FROM professor WHERE box=? AND row=? AND col=? AND id IS NOT ?",
+        (body.box, body.row, body.col, exclude_id),
+    ).fetchone()
+    if occupant:
+        raise HTTPException(status_code=400, detail=f"이미 '{occupant['name']}' 교수님이 있는 자리입니다")
+    return name
 
 
 @app.post("/api/professors")
-def create_professor(body: ProfessorCreate):
-    """빈 칸에 새 교수님을 추가. 사물함 종류별 유효 범위와 자리 중복을 검증한다."""
-    if not body.name.strip():
-        raise HTTPException(status_code=400, detail="성함을 입력해야 합니다")
-    if body.box not in BOX_DIMENSIONS:
-        raise HTTPException(status_code=400, detail="사물함 종류는 '6x5' 또는 '12x5'여야 합니다")
-    rows, cols = BOX_DIMENSIONS[body.box]
-    if not (0 <= body.row < rows) or not (0 <= body.col < cols):
-        raise HTTPException(status_code=400, detail=f"{body.box} 사물함은 행 0~{rows-1}, 열 0~{cols-1} 범위여야 합니다")
-
-    conn = get_db()
-    try:
-        occupant = conn.execute(
-            "SELECT id, name FROM professor WHERE box=? AND row=? AND col=?",
-            (body.box, body.row, body.col),
-        ).fetchone()
-        if occupant:
-            raise HTTPException(status_code=400, detail=f"이미 '{occupant['name']}' 교수님이 있는 자리입니다")
-
+def create_professor(body: ProfessorBody):
+    """빈 칸에 새 교수님을 추가."""
+    with db() as conn:
+        name = validate_professor(conn, body)
         cursor = conn.execute(
             "INSERT INTO professor (name, box, row, col) VALUES (?, ?, ?, ?)",
-            (body.name.strip(), body.box, body.row, body.col),
+            (name, body.box, body.row, body.col),
         )
         conn.commit()
-        row = conn.execute("SELECT id, name, box, row, col FROM professor WHERE id=?", (cursor.lastrowid,)).fetchone()
-        return dict(row)
-    finally:
-        conn.close()
-
-
-class ProfessorUpdate(BaseModel):
-    name: str
-    box: str
-    row: int
-    col: int
+        return dict(conn.execute(PROFESSOR_SELECT + " WHERE id=?", (cursor.lastrowid,)).fetchone())
 
 
 @app.patch("/api/professors/{professor_id}")
-def update_professor(professor_id: int, body: ProfessorUpdate):
-    """교수님 성함/우편함 위치 수정. 사물함 종류별 유효 범위와 자리 중복을 검증한다."""
-    if not body.name.strip():
-        raise HTTPException(status_code=400, detail="성함을 입력해야 합니다")
-    if body.box not in BOX_DIMENSIONS:
-        raise HTTPException(status_code=400, detail="사물함 종류는 '6x5' 또는 '12x5'여야 합니다")
-    rows, cols = BOX_DIMENSIONS[body.box]
-    if not (0 <= body.row < rows) or not (0 <= body.col < cols):
-        raise HTTPException(status_code=400, detail=f"{body.box} 사물함은 행 0~{rows-1}, 열 0~{cols-1} 범위여야 합니다")
-
-    conn = get_db()
-    try:
-        target = conn.execute("SELECT id FROM professor WHERE id=?", (professor_id,)).fetchone()
-        if not target:
+def update_professor(professor_id: int, body: ProfessorBody):
+    """교수님 성함/우편함 위치 수정."""
+    with db() as conn:
+        if not conn.execute("SELECT id FROM professor WHERE id=?", (professor_id,)).fetchone():
             raise HTTPException(status_code=404, detail="해당 교수님이 없습니다")
-
-        occupant = conn.execute(
-            "SELECT id, name FROM professor WHERE box=? AND row=? AND col=? AND id != ?",
-            (body.box, body.row, body.col, professor_id),
-        ).fetchone()
-        if occupant:
-            raise HTTPException(status_code=400, detail=f"이미 '{occupant['name']}' 교수님이 있는 자리입니다")
-
+        name = validate_professor(conn, body, exclude_id=professor_id)
         conn.execute(
             "UPDATE professor SET name=?, box=?, row=?, col=? WHERE id=?",
-            (body.name, body.box, body.row, body.col, professor_id),
+            (name, body.box, body.row, body.col, professor_id),
         )
         conn.commit()
-        row = conn.execute("SELECT id, name, box, row, col FROM professor WHERE id=?", (professor_id,)).fetchone()
-        return dict(row)
-    finally:
-        conn.close()
+        return dict(conn.execute(PROFESSOR_SELECT + " WHERE id=?", (professor_id,)).fetchone())
 
 
 @app.delete("/api/professors/{professor_id}")
 def delete_professor(professor_id: int):
     """교수님 삭제 (자리를 비워서 다른 교수님을 다시 배정할 수 있게 함)."""
-    conn = get_db()
-    try:
+    with db() as conn:
         result = conn.execute("DELETE FROM professor WHERE id=?", (professor_id,))
         conn.commit()
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="해당 교수님이 없습니다")
         return {"ok": True}
-    finally:
-        conn.close()
 
 
 # PROFESSORS_SEED 정의(파일 상단)가 끝난 뒤에 실행돼야 하므로 init_db() 호출은 모듈 맨 끝에 둔다.
