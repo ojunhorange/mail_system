@@ -41,16 +41,6 @@
             border-color: var(--accent);
         }
 
-        .search-bar button {
-            padding: 10px 20px;
-            border: none;
-            border-radius: var(--radius);
-            background: var(--accent);
-            color: #fff;
-            font-weight: 600;
-            cursor: pointer;
-        }
-
         #result {
             min-height: 20px;
             margin-bottom: 16px;
@@ -80,12 +70,11 @@
             font-size: 14px;
             white-space: pre-wrap;
             background: var(--surface);
-            border-radius: 4px;
         }
 
         td.highlight {
-            background: #DC143C;
-            border: 2px solid #B01030;
+            background: var(--accent);
+            border: 2px solid #5C0024;
             color: #FFFFFF;
             font-weight: 700;
         }
@@ -132,8 +121,7 @@
 
     <main>
         <div class="search-bar">
-            <input type="text" id="profName" placeholder="교수님 성함 입력 후 Enter">
-            <button onclick="searchProfessor()">검색</button>
+            <input type="text" id="profName" placeholder="교수님 성함으로 검색…" autocomplete="off">
         </div>
         <p id="result"></p>
         <p style="font-size:14px; color:var(--muted); margin:-8px 0 16px;">
@@ -275,7 +263,7 @@
             const name = document.getElementById('profName').value.trim();
             const resultEl = document.getElementById('result');
 
-            if (!name) { resultEl.textContent = '검색할 교수님 성함을 입력하세요.'; return; }
+            if (!name) { resultEl.textContent = ''; return; }
 
             // 부분일치: "김동"으로 김동현·김동선 등을 전부 찾아 하이라이트
             const kw = name.toLowerCase();
@@ -299,8 +287,11 @@
             if (firstCell) firstCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
 
-        document.getElementById('profName').addEventListener('keyup', e => {
-            if (e.key === 'Enter') searchProfessor();
+        // 우편물 관리 검색처럼 타이핑에 따라 실시간 검색 (Enter 불필요)
+        let searchDebounce;
+        document.getElementById('profName').addEventListener('input', () => {
+            clearTimeout(searchDebounce);
+            searchDebounce = setTimeout(searchProfessor, 200);
         });
 
         window.addEventListener('DOMContentLoaded', () => {
