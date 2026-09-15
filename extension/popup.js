@@ -79,14 +79,16 @@ function resetForm() {
   document.getElementById('person-suggest').style.display = 'none';
 }
 
-// 현재 탭의 content.js에 메일 제목/본문 채우기 요청. 성공 여부를 돌려준다
+// 현재 탭의 content.js에 메일 제목/본문 채우기 요청.
+// 'filled'(채움) / 'no-compose'(작성창 없음) / 'no-tab'(웹메일 탭 아님) 중 하나를 돌려준다
 function sendFill(payload) {
   return new Promise(resolve => {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (!tabs[0]) return resolve(false);
-      chrome.tabs.sendMessage(tabs[0].id, { type: 'FILL', ...payload }, () => {
+      if (!tabs[0]) return resolve('no-tab');
+      chrome.tabs.sendMessage(tabs[0].id, { type: 'FILL', ...payload }, (response) => {
         // 웹메일 탭이 아니면 content.js가 없어서 lastError가 설정된다
-        resolve(!chrome.runtime.lastError);
+        if (chrome.runtime.lastError || !response) return resolve('no-tab');
+        resolve(response.ok ? 'filled' : 'no-compose');
       });
     });
   });
@@ -228,10 +230,12 @@ submitBtn.addEventListener('click', async () => {
 
   // 웹메일 탭에서 본문을 채운 경우에만 DB에 등록 (안내 메일 없이 등록되는 일이 없도록)
   const receiverAddr = buildReceiverAddr(userName, loc);
-  const filled = await sendFill({ mailType, userName, senderAddr, receiverAddr });
-  if (!filled) {
+  const fill = await sendFill({ mailType, userName, senderAddr, receiverAddr });
+  if (fill !== 'filled') {
     submitBtn.disabled = false;
-    setStatus('⚠ 메일 작성 탭(mail.korea.ac.kr)에서 실행하세요', 'err');
+    setStatus(fill === 'no-compose'
+      ? '⚠ 메일 작성창(글쓰기)을 먼저 열어 주세요'
+      : '⚠ 메일 작성 탭(mail.korea.ac.kr)에서 실행하세요', 'err');
     return;
   }
 
