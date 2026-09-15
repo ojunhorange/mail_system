@@ -71,6 +71,7 @@
     }
 
     .pill-group label {
+      position: relative;
       display: inline-flex;
       align-items: center;
       width: auto;
@@ -84,12 +85,25 @@
       user-select: none;
     }
 
-    .pill-group input[type="radio"] { display: none; }
+    /* display:none 이면 탭 순서에서 빠지므로 시각적으로만 숨김 (Tab 진입 → ←/→ 로 전환) */
+    .pill-group input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      pointer-events: none;
+    }
 
     .pill-group label:has(input:checked) {
       background: var(--surface);
       color: var(--accent);
       box-shadow: var(--shadow);
+    }
+
+    .pill-group label:has(input:focus-visible) {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
 
     .section-title { font-size: 11px; font-weight: 600; color: var(--muted); margin: 2px 0 6px; }
