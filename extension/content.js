@@ -36,60 +36,70 @@ async function waitForIframeDoc(iframe, timeout = 8000) {
   return iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document) || null;
 }
 
-// background 또는 popup.js 로부터의 메시지를 수신
-chrome.runtime.onMessage.addListener((message) => {
+// popup.js 로부터의 FILL 메시지를 수신. 제목/본문을 채운 뒤 { ok } 로 응답한다
+// (popup 은 이 응답을 보고 DB 등록 여부를 결정하므로, 비동기 작업이 끝날 때까지
+//  포트를 열어 두려면 리스너가 true 를 반환해야 한다)
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message.type !== 'FILL') return;
 
-  const { mailType, userName, senderAddr, receiverAddr } = message;
+  fillCompose(message)
+    .then(ok => sendResponse({ ok }))
+    .catch(err => {
+      console.warn('🛑 fill failed', err);
+      sendResponse({ ok: false });
+    });
+  return true;
+});
 
-  (async () => {
-    // 1) 제목 입력란 채우기
-    const titleInput = await waitForElement('input.hu-input.input-title');
-    if (!titleInput) {
-      console.warn('🛑 제목 입력란을 찾지 못했습니다 (작성창이 열려있는지 확인)');
-      return;
-    }
-    const titleText = mailType === '일반'
-      ? '[정보대학 행정실] 일반우편 수령 안내'
-      : '[정보대학 행정실] 등기우편 수령 안내';
-    titleInput.value = titleText;
-    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+// 작성창의 제목/본문을 채운다. 작성창 요소를 찾지 못하면 false
+async function fillCompose({ mailType, userName, senderAddr, receiverAddr }) {
+  // 1) 제목 입력란 채우기
+  const titleInput = await waitForElement('input.hu-input.input-title');
+  if (!titleInput) {
+    console.warn('🛑 제목 입력란을 찾지 못했습니다 (작성창이 열려있는지 확인)');
+    return false;
+  }
+  const titleText = mailType === '일반'
+    ? '[정보대학 행정실] 일반우편 수령 안내'
+    : '[정보대학 행정실] 등기우편 수령 안내';
+  titleInput.value = titleText;
+  titleInput.dispatchEvent(new Event('input', { bubbles: true }));
 
-    // 2) 에디터 영역(se-contents) 채우기
-    const editFrame = await waitForElement('iframe.se-contents-edit');
-    if (!editFrame) {
-      console.warn('🛑 cannot find the editing iframe');
-      return;
-    }
+  // 2) 에디터 영역(se-contents) 채우기
+  const editFrame = await waitForElement('iframe.se-contents-edit');
+  if (!editFrame) {
+    console.warn('🛑 cannot find the editing iframe');
+    return false;
+  }
 
-    const frameDoc = await waitForIframeDoc(editFrame);
-    if (!frameDoc) {
-      console.warn('🛑 iframe document not accessible');
-      return;
-    }
+  const frameDoc = await waitForIframeDoc(editFrame);
+  if (!frameDoc) {
+    console.warn('🛑 iframe document not accessible');
+    return false;
+  }
 
-    const editor = await waitForElement('div.se-contents', { root: frameDoc });
-    if (!editor) {
-      console.warn('🛑 .se-contents not found inside iframe');
-      return;
-    }
+  const editor = await waitForElement('div.se-contents', { root: frameDoc });
+  if (!editor) {
+    console.warn('🛑 .se-contents not found inside iframe');
+    return false;
+  }
 
-    const startingNormal = `안녕하세요, 정보대학행정실 근로장학생입니다.
+  const startingNormal = `안녕하세요, 정보대학행정실 근로장학생입니다.
 ${userName}님 앞으로 일반우편이 도착하여 안내드립니다.
 `
 
-    const startingPriority = `안녕하세요, 정보대학행정실 근로장학생입니다.
+  const startingPriority = `안녕하세요, 정보대학행정실 근로장학생입니다.
 ${userName}님 앞으로 등기우편이 도착하여 안내드립니다.
 `
 
-    const mainText = `발신인: ${senderAddr}
+  const mainText = `발신인: ${senderAddr}
 수신인: ${receiverAddr}
 
 우정정보관 1층 로비에서 수령해주시길 바랍니다.
 수령이 불필요하다 판단되어 행정실에서 폐기하기를 희망하시면 메일로 답신해주시길 바랍니다.
 `
 
-    const operatingTime = `* 수령가능시간:
+  const operatingTime = `* 수령가능시간:
 	[월/수] 09:00~11:30 / 15:00~17:30
 	[화] 09:00~10:15 / 13:00~15:00 / 16:30~17:30
 	[목] 09:00~10:15 / 13:00~15:00
@@ -97,15 +107,15 @@ ${userName}님 앞으로 등기우편이 도착하여 안내드립니다.
 	(점심시간: 12:00-13:00)
  `
 
-    const editorText = (mailType === '일반' ? startingNormal : startingPriority) +
-      '\n' +
-      mainText +
-      '\n' +
-      operatingTime +
-      '\n' +
-      '감사합니다.\n\n';
+  const editorText = (mailType === '일반' ? startingNormal : startingPriority) +
+    '\n' +
+    mainText +
+    '\n' +
+    operatingTime +
+    '\n' +
+    '감사합니다.\n\n';
 
-    editor.innerText = editorText;
-    editor.dispatchEvent(new Event('input', { bubbles: true }));
-  })();
-});
+  editor.innerText = editorText;
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
