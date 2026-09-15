@@ -852,6 +852,7 @@
     let mailIndex = {};     // id → mail row
     let personCache = [];   // 자동완성용 (비어 있으면 다음 입력 때 다시 로드)
     let personIndex = {};   // id → person row (수신인 탭 수정/삭제용)
+    let personData = [];    // 마지막 GET /api/persons 응답 (검색 재렌더용)
 
     const BUILDINGS = ['우정정보관', '과학도서관', '정운오IT교양관', '미래융합기술관', '애기능생활관'];
     const CUSTOM = '__custom__';
@@ -979,11 +980,12 @@
         });
       });
 
-      // 검색은 프런트 하이라이트라 서버 재요청 없이 캐시로 재렌더
+      // 검색은 프런트에서 처리하므로 서버 재요청 없이 캐시로 재렌더
+      // (우편 탭은 하이라이트, 수신인 탭은 해당 행만 필터)
       let debounce;
       $('searchInput').addEventListener('input', () => {
         clearTimeout(debounce);
-        debounce = setTimeout(renderMails, 250);
+        debounce = setTimeout(() => { renderMails(); renderPersons(); }, 250);
       });
 
       let nameDebounce;
@@ -1305,18 +1307,29 @@
     // ── 수신인 목록 ──────────────────────────────────────────
     async function loadPersons() {
       const res = await fetch('/api/persons');
-      const data = await res.json();
+      personData = await res.json();
 
-      $('cnt-person').textContent = data.length;
+      $('cnt-person').textContent = personData.length;
       personIndex = {};
-      data.forEach(p => { personIndex[p.id] = p; });
+      personData.forEach(p => { personIndex[p.id] = p; });
 
+      renderPersons();
+    }
+
+    // 수신인 탭은 검색어에 해당하는 행만 보여준다 (우편 탭의 하이라이트와 달리 필터)
+    function renderPersons() {
       const tbody = $('tbody-person');
-      if (!data.length) {
+      if (!personData.length) {
         tbody.innerHTML = `<tr><td colspan="5"><div class="empty">등록된 수신인이 없습니다</div></td></tr>`;
         return;
       }
-      tbody.innerHTML = data.map(p => {
+      const kw = searchTerm().toLowerCase();
+      const rows = kw ? personData.filter(p => p.name.toLowerCase().includes(kw)) : personData;
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5"><div class="empty">검색 결과가 없습니다</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(p => {
         const loc = locCells(p.building, p.unit, p.org);
         return `
   <tr>
