@@ -75,7 +75,7 @@
     }
 
     main {
-      max-width: 1000px;
+      max-width: 1100px;
       margin: 0 auto;
       padding: 24px 16px 150px;
     }
@@ -85,12 +85,13 @@
       display: flex;
       align-items: center;
       margin-bottom: 16px;
-      border-bottom: 2px solid var(--border);
     }
 
+    /* 회색 밑줄은 탭이 있는 구간까지만 (검색창 아래로는 이어지지 않게) */
     .tabs {
       display: flex;
       gap: 4px;
+      border-bottom: 2px solid var(--border);
     }
 
     .tab {
@@ -530,18 +531,21 @@
       padding-left: 11px;
     }
 
-    /* 폐기 대상(수령일 기준 6개월 경과) — 원래 종류 탭 안에서도 눈에 띄도록 행 색 반전.
-       group-detail은 td에 자체 배경(#FAFAF8)이 있어서 tr 배경만으로는 안 보이므로 td까지 지정,
-       인라인 style="color:var(--muted)"보다 우선 적용되도록 !important 사용. */
-    tr.stale td {
-      background: #57534F;
-      color: #F2F1EF !important;
+    /* 폐기 대상(수령일 기준 6개월 경과) — "폐기" 열에 배지로 표시 (종류 배지와 같은 모양) */
+    .stale-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 700;
+      background: #ECEAE6;
+      color: #5A5750;
+      white-space: nowrap;
     }
 
-    .tab-alert {
-      color: var(--danger);
-      font-weight: 800;
-      margin-left: 4px;
+    /* 검색 중 일치 건수가 0인 탭의 배지는 흐리게 */
+    .count-badge.dim {
+      opacity: .35;
     }
 
     .suggest-box {
@@ -580,6 +584,12 @@
     .suggest-item .s-loc {
       color: var(--muted);
       font-size: 14px;
+    }
+
+    /* 수신인 표는 열이 5개뿐이라 전체 폭(1100px)에 펼치면 성겨 보여 폭을 좁힘 */
+    #panel-수신인 .table-wrap {
+      max-width: 860px;
+      margin: 0 auto;
     }
 
     #tbody-person td:last-child,
@@ -670,6 +680,7 @@
               <th>호수</th>
               <th>발신</th>
               <th>수령일</th>
+              <th>폐기</th>
               <th>수정</th>
             </tr>
           </thead>
@@ -691,6 +702,7 @@
               <th>호수</th>
               <th>발신</th>
               <th>수령일</th>
+              <th>폐기</th>
               <th>수정</th>
             </tr>
           </thead>
@@ -1022,24 +1034,20 @@
       groupIdentByKey = {};
       for (const type of ['일반', '등기']) {
         renderTable(`tbody-${type}`, mailData[type], search);
-        $(`cnt-${type}`).textContent = mailData[type].length;
-        updateTabAlert(`${type}우편`, mailData[type], search);
+        updateTabCount(`cnt-${type}`, mailData[type], search);
       }
       updateHlButton();
       updateBulkBar();
     }
 
-    function updateTabAlert(tabName, rows, search) {
-      const tabBtn = document.querySelector(`.tab[data-tab="${tabName}"]`);
-      tabBtn.querySelector('.tab-alert')?.remove();
-      if (!search) return;
+    // 탭 옆 건수 배지: 평소엔 전체 건수, 검색 중엔 이름이 일치하는 건수 (0건이면 흐리게)
+    // — 다른 탭에도 검색 결과가 있는지 탭을 안 바꾸고도 알 수 있게
+    function updateTabCount(badgeId, rows, search) {
       const kw = search.toLowerCase();
-      if (rows.some(r => r.name.toLowerCase().includes(kw))) {
-        const alertSpan = document.createElement('span');
-        alertSpan.className = 'tab-alert';
-        alertSpan.textContent = '!';
-        tabBtn.appendChild(alertSpan);
-      }
+      const n = kw ? rows.filter(r => r.name.toLowerCase().includes(kw)).length : rows.length;
+      const badge = $(badgeId);
+      badge.textContent = n;
+      badge.classList.toggle('dim', !!kw && n === 0);
     }
 
     // ── 그룹화 헬퍼 (person + size 단위) ─────────────────────
@@ -1092,10 +1100,15 @@
       return { b: '<span style="color:var(--muted)">위치 미상</span>', u: '' };
     }
 
+    // 폐기 대상(수령일 기준 6개월 경과)이면 "6개월↑" 배지, 아니면 빈 문자열
+    function staleBadge(isStale) {
+      return isStale ? '<span class="stale-badge">폐기</span>' : '';
+    }
+
     function renderTable(tbodyId, rows, search = '') {
       const tbody = $(tbodyId);
       if (!rows.length) {
-        tbody.innerHTML = '<tr><td colspan="8"><div class="empty">우편물이 없습니다</div></td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9"><div class="empty">우편물이 없습니다</div></td></tr>';
         return;
       }
 
@@ -1111,8 +1124,7 @@
 
         if (g.mails.length === 1) {
           const m = g.mails[0];
-          // 폐기 대상(6개월 경과)이 최우선으로 눈에 띄어야 하므로 다른 상태보다 우선 적용
-          const hl = m.is_stale ? 'stale' : (m.is_new ? 'highlight' : (isMatch ? 'search-match' : ''));
+          const hl = m.is_new ? 'highlight' : (isMatch ? 'search-match' : '');
           const checked = selectedMailIds.has(m.id) ? 'checked' : '';
           return `
         <tr class="${hl}" data-id="${m.id}" onclick="toggleRowCheckbox(event, this)">
@@ -1123,12 +1135,13 @@
           <td>${loc.u}</td>
           ${senderCell(m.sender)}
           <td style="color:var(--muted)">${escapeHtml(m.received_at) || '—'}</td>
-          <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="openEditMailModal(${m.id})">수정</button></td>
+          <td>${staleBadge(m.is_stale)}</td>
+          <td class="actions-cell"><button class="del-btn edit-btn mail-edit-btn" onclick="openEditMailModal(${m.id})">수정</button></td>
         </tr>`;
         }
 
         const hasStale = g.mails.some(m => m.is_stale);
-        const summaryHl = hasStale ? 'stale' : (hasHl ? 'highlight' : (isMatch ? 'search-match' : ''));
+        const summaryHl = hasHl ? 'highlight' : (isMatch ? 'search-match' : '');
         const groupIds = g.mails.map(m => m.id);
         const allChecked = groupIds.every(id => selectedMailIds.has(id));
         const preview = senderPreview(g.mails);
@@ -1144,18 +1157,20 @@
         <td>${loc.b}</td>
         <td>${loc.u}</td>
         <td colspan="2" class="sender-cell" title="${preview.title}"><span>${preview.text}</span></td>
+        <td>${staleBadge(hasStale)}</td>
         <td></td>
       </tr>`;
 
         const detailRows = g.mails.map(m => `
-      <tr class="group-detail ${m.is_stale ? 'stale' : ''}" data-group="${g.key}" style="${isOpen ? '' : 'display:none'}" onclick="toggleRowCheckbox(event, this)">
+      <tr class="group-detail" data-group="${g.key}" style="${isOpen ? '' : 'display:none'}" onclick="toggleRowCheckbox(event, this)">
         <td><input type="checkbox" class="mail-check" data-group-of="${g.key}" ${selectedMailIds.has(m.id) ? 'checked' : ''}
               onchange="toggleMailSelect(${m.id}, this.checked)"></td>
         <td></td>
         <td colspan="3" style="color:var(--muted); padding-left:28px">└</td>
         ${senderCell(m.sender)}
         <td style="color:var(--muted)">${escapeHtml(m.received_at) || '—'}</td>
-        <td class="actions-cell"><button class="del-btn mail-edit-btn" onclick="event.stopPropagation(); openEditMailModal(${m.id})">수정</button></td>
+        <td>${staleBadge(m.is_stale)}</td>
+        <td class="actions-cell"><button class="del-btn edit-btn mail-edit-btn" onclick="event.stopPropagation(); openEditMailModal(${m.id})">수정</button></td>
       </tr>`).join('');
 
         return summaryRow + detailRows;
@@ -1309,7 +1324,6 @@
       const res = await fetch('/api/persons');
       personData = await res.json();
 
-      $('cnt-person').textContent = personData.length;
       personIndex = {};
       personData.forEach(p => { personIndex[p.id] = p; });
 
@@ -1318,6 +1332,7 @@
 
     // 수신인 탭은 검색어에 해당하는 행만 보여준다 (우편 탭의 하이라이트와 달리 필터)
     function renderPersons() {
+      updateTabCount('cnt-person', personData, searchTerm());
       const tbody = $('tbody-person');
       if (!personData.length) {
         tbody.innerHTML = `<tr><td colspan="5"><div class="empty">등록된 수신인이 없습니다</div></td></tr>`;
