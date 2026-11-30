@@ -4,3 +4,4 @@ __pycache__/
 mail.db
 mail.db.bak*
 mail_exten.zip
+.hallmark/

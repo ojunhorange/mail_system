@@ -479,6 +479,14 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 NO_CACHE_HEADERS = {"Cache-Control": "no-store"}
 
+# /static/의 CSS도 HTML처럼 매번 새로 받게 함 — 안 그러면 브라우저가 옛 app.css를 계속 써서 수정이 안 보임
+@app.middleware("http")
+async def no_cache_static(request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 @app.get("/")
 def root():
     return FileResponse(os.path.join(STATIC_DIR, "index.html"), headers=NO_CACHE_HEADERS)

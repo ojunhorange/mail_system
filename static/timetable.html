@@ -5,50 +5,68 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>강의실 예약 현황</title>
+  <meta name="description" content="정보대학 건물 강의실의 하루 예약 현황을 시간표로 봅니다.">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="/static/tokens.css">
+  <link rel="stylesheet" href="/static/app.css">
   <style>
-    html, body { overflow-x: clip; }
-    header { position: sticky; top: 0; z-index: 100; }
-    header h1 { font-size: 20px; }
-    header a { font-size: 15px; }
-    header input[type=date] { font: inherit; font-size: 15px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
-    main { padding: 20px 24px 60px; }
-    #status { color: var(--muted); font-size: 15px; padding: 24px 0; }
-    /* 표 시간 헤더는 고정 헤더 바로 아래에 붙음 (--hdr은 스크립트가 헤더 높이로 설정) */
-    .tt thead th { position: sticky; top: var(--hdr, 64px); z-index: 2; }
+    /* 강의실 예약 현황 배치. 표 자체 스타일은 timetable.py visualize()의 <style> */
+    /* 시간 격자는 칸 하나하나가 폭을 먹어서 다른 페이지보다 넓게 씀 */
+    .container.wide { max-width: none; }
+    main { padding-bottom: var(--space-2xl); }
+
+    .date-field { display: flex; align-items: center; gap: var(--space-xs); }
+    .date-field label { margin: 0; white-space: nowrap; }
+    .date-field input { width: auto; }
+
+    #status { padding-block: var(--space-xl); color: var(--color-muted); }
+    #status.err { color: var(--color-error); font-weight: 600; }
+
+    /* 시간 헤더는 상단 바 바로 아래에 고정 */
+    .tt thead th { position: sticky; top: var(--topbar-h); z-index: 2; }
   </style>
 </head>
 
 <body>
-  <header>
-    <h1>강의실 예약 현황</h1>
-    <input type="date" id="day" aria-label="조회 날짜">
-    <nav>
+  <header class="topbar">
+    <nav class="topnav container" aria-label="페이지">
       <a href="/">우편물 관리</a>
       <a href="/professors">교수님 우편함 위치</a>
+      <a href="/timetable" aria-current="page">강의실 예약 현황</a>
     </nav>
   </header>
 
-  <main>
-    <p id="status">불러오는 중…</p>
+  <main class="container wide">
+    <div class="page-head">
+      <h1>강의실 예약 현황</h1>
+      <div class="date-field">
+        <label class="field-label" for="day">조회 날짜</label>
+        <input type="date" id="day">
+      </div>
+    </div>
+    <p id="status" role="status">불러오는 중…</p>
     <div id="tt"></div>
   </main>
 
   <script>
     const $ = id => document.getElementById(id);
-    // 브라우저 로컬 날짜(행정실 PC = KST). toISOString은 UTC라 자정~9시에 하루 밀려서 쓰지 않음
+    // 브라우저 로컬 날짜(행정실 PC = KST). toISOString은 UTC라 자정~9시에 하루 밀려서 보정
     const todayStr = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
     let timer = null;
 
-    async function load(showStatus) {
+    function showStatus(text, isError) {
+      $('status').textContent = text;
+      $('status').classList.toggle('err', !!isError);
+      $('status').hidden = false;
+    }
+
+    async function load(showLoading) {
       const day = $('day').value;
-      if (showStatus) { $('status').textContent = `${day} 데이터를 가져오는 중…`; $('status').hidden = false; $('tt').innerHTML = ''; }
+      if (showLoading) { showStatus(`${day} 데이터를 가져오는 중…`); $('tt').innerHTML = ''; }
       const res = await fetch(`/api/timetable?day=${day}`).catch(() => null);
       if (day !== $('day').value) return;   // 기다리는 사이 날짜가 바뀜
       if (!res || !res.ok) {
         const err = res ? (await res.json().catch(() => ({}))).detail : '서버에 연결할 수 없습니다';
-        $('status').textContent = `오류: ${err || '알 수 없는 오류'}`; $('status').hidden = false;
+        showStatus(`오류: ${err || '알 수 없는 오류'}`, true);
         return;
       }
       $('tt').innerHTML = await res.text();
@@ -62,7 +80,6 @@
       if ($('day').value === todayStr()) timer = setInterval(() => load(false), 10000);
     }
 
-    document.documentElement.style.setProperty('--hdr', document.querySelector('header').offsetHeight + 'px');
     $('day').value = todayStr();
     $('day').addEventListener('change', select);
     select();

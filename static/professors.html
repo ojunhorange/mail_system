@@ -5,137 +5,131 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>교수님 우편함 위치</title>
+    <meta name="description" content="교수님 성함으로 우편함 칸 위치를 찾고 수정합니다.">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-    <link rel="stylesheet" href="/static/tokens.css">
+    <link rel="stylesheet" href="/static/app.css">
     <style>
-        header h1 {
-            font-size: 20px;
+        /* 교수님 우편함 화면 배치. 공용 부품은 app.css */
+        /* 스크롤 없이 한 화면: 칸 높이·폭이 창 크기에 맞춰 줄어듦.
+           320px = 상단 바·페이지 머리·안내문·사물함 제목·여백·테두리 합, 10 = 두 사물함의 행 수.
+           ponytail: 위쪽 요소 크기를 바꾸면 320px도 같이 맞출 것 */
+        :root {
+            --cell-h: clamp(40px, calc((100dvh - 320px) / 10), 56px);
+            --cell-w: clamp(64px, calc((100vw - 2 * var(--gutter) - 16px) / 12), 88px);
         }
 
-        header a {
-            font-size: 15px;
-        }
+        main { padding-bottom: var(--space-lg); }
+        .page-head { padding-block: var(--space-lg) var(--space-md); }
 
-        main {
-            max-width: 1100px;
-            margin: 0 auto;
-            padding: 24px 16px 80px;
-        }
-
-        .search-bar {
-            display: flex;
-            gap: 8px;
-            margin-bottom: 24px;
-        }
-
-        .search-bar input {
-            flex: 1;
-            padding: 10px 14px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius);
-            font-size: 16px;
-            outline: none;
-        }
-
-        .search-bar input:focus {
-            border-color: var(--accent);
-        }
+        .page-head input { width: 320px; }
 
         #result {
-            min-height: 20px;
-            margin-bottom: 16px;
-            font-size: 16px;
+            min-height: 1lh;
+            margin-bottom: var(--space-2xs);
+            overflow: hidden;
+            color: var(--color-accent);
             font-weight: 600;
-            color: var(--accent);
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
-        h2 {
-            font-size: 16px;
-            font-weight: 700;
-            margin: 24px 0 10px;
-            color: var(--muted);
-        }
+        .hint { margin-bottom: var(--space-md); color: var(--color-muted); font-size: var(--text-sm); }
 
+        h2 { margin-bottom: var(--space-xs); }
+        .locker-wrap { overflow-x: auto; margin-bottom: var(--space-lg); }
+        .locker-wrap:last-child { margin-bottom: 0; }
+
+        /* 사물함 격자: 시간표처럼 진한 테두리, 일치 칸은 크림슨 블록.
+           separate + 칸마다 오른쪽/아래 테두리. 칸에 radius 없음 */
         table {
-            border-collapse: collapse;
+            border-collapse: separate;
+            border-spacing: 0;
+            border-top: 1px solid var(--color-rule-strong);
+            border-left: 1px solid var(--color-rule-strong);
         }
 
         td {
             position: relative;
-            width: 84px;
-            height: 54px;
-            border: 1px solid var(--border);
+            width: var(--cell-w);
+            min-width: var(--cell-w);
+            height: var(--cell-h);
+            padding: var(--space-3xs);
+            border-right: 1px solid var(--color-rule-strong);
+            border-bottom: 1px solid var(--color-rule-strong);
+            background: var(--color-surface);
+            font-size: var(--text-sm);
+            line-height: 1.25;
             text-align: center;
             vertical-align: middle;
-            font-size: 14px;
             white-space: pre-wrap;
-            background: var(--surface);
         }
 
+        td:not([data-prof-id]) { background: var(--color-paper-2); }
+
         td.highlight {
-            background: var(--accent);
-            border: 2px solid #5C0024;
-            color: #FFFFFF;
+            background: var(--color-accent);
+            color: var(--color-accent-ink);
             font-weight: 700;
         }
 
-        /* 칸에 마우스를 올리면 나타나는 수정 아이콘(터치 기기는 항상 표시) */
+        /* 칸에 마우스를 올리면 나타나는 수정 아이콘 (터치 기기는 항상) */
         .cell-edit-btn {
             position: absolute;
-            top: 1px;
-            right: 1px;
-            width: 17px;
-            height: 17px;
+            top: var(--space-3xs);
+            right: var(--space-3xs);
+            width: 20px;
+            height: 20px;
             padding: 0;
-            border: none;
-            border-radius: 3px;
-            background: var(--surface);
-            color: var(--muted);
-            font-size: 10px;
-            line-height: 17px;
+            border: 1px solid var(--color-rule-strong);
+            border-radius: var(--space-2xs);
+            background: var(--color-surface);
+            color: var(--color-ink);
+            font-size: var(--text-xs);
+            line-height: 1;
             cursor: pointer;
             opacity: 0;
-            transition: opacity .1s;
+            transition: opacity var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
         }
+
+        .cell-edit-btn::before { content: ""; position: absolute; inset: -12px; }
+        .cell-edit-btn:hover { background: var(--color-paper-2); }
+        .cell-edit-btn:active { background: var(--color-rule); }
+        .cell-edit-btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; opacity: 1; }
 
         td:hover .cell-edit-btn,
-        td:focus-within .cell-edit-btn {
-            opacity: 1;
-        }
+        td:focus-within .cell-edit-btn { opacity: 1; }
 
-        @media (hover: none) {
-            .cell-edit-btn {
-                opacity: 1;
-            }
-        }
+        @media (hover: none) { .cell-edit-btn { opacity: 1; } }
 
+        @media (max-width: 40rem) { .page-head input { width: 100%; } }
     </style>
 </head>
 
 <body>
 
-    <header>
-        <h1>📍 교수님 우편함 위치</h1>
-        <nav>
+    <header class="topbar">
+        <nav class="topnav container" aria-label="페이지">
             <a href="/">우편물 관리</a>
+            <a href="/professors" aria-current="page">교수님 우편함 위치</a>
             <a href="/timetable">강의실 예약 현황</a>
         </nav>
     </header>
 
-    <main>
-        <div class="search-bar">
-            <input type="text" id="profName" placeholder="교수님 성함으로 검색…" autocomplete="off">
+    <main class="container">
+        <div class="page-head">
+            <h1>교수님 우편함 위치</h1>
+            <input type="text" id="profName" placeholder="교수님 성함으로 검색…" aria-label="교수님 성함으로 검색" autocomplete="off">
         </div>
-        <p id="result"></p>
-        <p style="font-size:14px; color:var(--muted); margin:-8px 0 16px;">
+        <p id="result" role="status"></p>
+        <p class="hint">
             칸에 마우스를 올려 ✎(빈 칸은 ＋)를 클릭하거나 더블클릭하면 교수님을 수정·추가할 수 있습니다.
         </p>
 
         <h2>6×5 사물함</h2>
-        <table id="mailbox6x5"></table>
+        <div class="locker-wrap"><table id="mailbox6x5"></table></div>
 
         <h2>12×5 사물함</h2>
-        <table id="mailbox12x5"></table>
+        <div class="locker-wrap"><table id="mailbox12x5"></table></div>
     </main>
 
     <script>
@@ -182,11 +176,11 @@
                 const cell = document.getElementById(`${tableId}-${p.row}-${p.col}`);
                 if (!cell) return;
                 cell.dataset.profId = p.id;
-                cell.innerHTML = `${escapeHtml(p.name)}<button class="cell-edit-btn" title="이름 수정" onclick="event.stopPropagation(); renameProfessor(${p.id})">✎</button>`;
+                cell.innerHTML = `${escapeHtml(p.name)}<button type="button" class="cell-edit-btn" title="이름 수정" aria-label="${escapeHtml(p.name)} 수정" onclick="event.stopPropagation(); renameProfessor(${p.id})">✎</button>`;
             });
             // 아직 교수님이 배정되지 않은 빈 칸에도 추가 버튼을 달아준다
             document.querySelectorAll('td:not([data-prof-id])').forEach(td => {
-                td.innerHTML = `<button class="cell-edit-btn" title="새 교수님 추가" onclick="event.stopPropagation(); addProfessor(this)">＋</button>`;
+                td.innerHTML = `<button type="button" class="cell-edit-btn" title="새 교수님 추가" aria-label="빈 칸에 교수님 추가" onclick="event.stopPropagation(); addProfessor(this)">＋</button>`;
             });
         }
 
@@ -275,19 +269,14 @@
                 resultEl.textContent = `'${name}' 교수님은 존재하지 않습니다.`;
                 return;
             }
-            let firstCell = null;
             found.forEach(p => {
                 const tableId = p.box === '6x5' ? 'mailbox6x5' : 'mailbox12x5';
                 const cell = document.getElementById(`${tableId}-${p.row}-${p.col}`);
                 if (!cell) return;
                 cell.classList.add('highlight');
-                if (!firstCell) firstCell = cell;
             });
-            const names = found.map(p => p.name.replace(/\n/g, ' ')).join(', ');
-            resultEl.textContent = found.length === 1
-                ? `[${names}] 위치를 찾았습니다.`
-                : `${found.length}명 찾음: ${names}`;
-            if (firstCell) firstCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            // 찾으면 하이라이트만 (찾은 이름 나열은 여러 줄로 늘어나 격자를 밀어내서 뺌)
+            resultEl.textContent = '';
         }
 
         // 우편물 관리 검색처럼 타이핑에 따라 실시간 검색 (Enter 불필요)

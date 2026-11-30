@@ -1,57 +1,52 @@
-/* 웹 페이지(index.html, professors.html) 공용 디자인 토큰·리셋.
-   extension/popup.html은 MV3 제약으로 이 파일을 불러올 수 없어 값을 복사해 쓴다 — 바꿀 때 같이 맞출 것. */
+/* 웹 페이지 공용 디자인 토큰. app.css가 불러옴.
+   extension/popup.html은 MV3 제약으로 이 파일을 불러올 수 없어 값을 복사해 쓴다 — 바꿀 때 같이 맞출 것.
+   브랜드 색은 timetable.py visualize()의 :root 와 같은 값. */
 :root {
-  --bg: #F7F6F3;
-  --surface: #FFFFFF;
-  --border: #E2DED8;
-  --text: #1A1917;
-  --muted: #7C7870;
-  --accent: #790030;
-  --accent-lt: #F1E5EA;
-  --hl: #FFF3CD;
-  --hl-border: #E6A817;
-  --danger: #D94F3D;
-  --radius: 8px;
-  --shadow: 0 1px 4px rgba(0, 0, 0, .08);
-}
+  /* 고려대 브랜드 팔레트 */
+  --color-crimson: #790030;
+  --color-crimson-deep: #5C0024;
+  --color-black: #1C211F;
+  --color-black-2: #2A302D;
+  --color-ivory: #FAEBD7;
+  --color-ivory-dim: #B8AE9F;
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+  /* 역할 */
+  --color-paper: #F7F6F3;
+  --color-paper-2: #EFECE6;
+  --color-surface: #FFFFFF;
+  --color-rule: #E2DED8;
+  --color-rule-strong: #C9C3BA;
+  --color-ink: #1A1917;
+  --color-ink-2: #1C211F;
+  --color-muted: #6A665E;
+  --color-edge: #8A857C;
+  --color-accent: var(--color-crimson);
+  --color-accent-ink: var(--color-ivory);
+  --color-accent-lt: #F1E5EA;
+  --color-focus: var(--color-crimson);
+  --color-hl: #FFF3CD;
+  --color-hl-edge: #A0680F;
+  --color-error: #B3261E;
+  --color-scrim: rgb(28 33 31 / 0.45);
 
-body {
-  font-family: 'Pretendard', 'Apple SD Gothic Neo', sans-serif;
-  background: var(--bg);
-  color: var(--text);
-}
+  --font-display: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-body: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --display-weight: 700;
 
-header {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  padding: 16px 24px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
+  /* 앱 스케일 (1.2) */
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem;
+  --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem;
 
-header h1 {
-  font-weight: 700;
-}
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
 
-header nav {
-  margin-left: auto;
-  display: flex;
-  gap: 20px;
-}
-
-header a {
-  color: var(--accent);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-header a:hover {
-  text-decoration: underline;
+  --container: 1200px; --gutter: 40px;
+  --topbar-h: 56px;
+  --control-h: 40px; --control-h-sm: 32px;
+  --radius-control: 6px; --radius-card: 8px; --radius-pill: 999px; --rule-hair: 1px;
+  --shadow-pop: 0 1px 2px rgb(28 33 31 / 0.08);
+  --shadow-modal: 0 8px 32px rgb(28 33 31 / 0.18);
+  --tracking-display: -0.02em;
 }
