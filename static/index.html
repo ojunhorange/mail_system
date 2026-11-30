@@ -127,10 +127,11 @@
     @media (hover: none) { .mail-edit-btn { opacity: 1; } }
 
     .detail-indent { padding-left: var(--space-xl); }
-    #tbody-person .btn + .btn { margin-left: var(--space-2xs); }
+    /* 수신인 행: 클릭(또는 Enter)하면 수정 창, 삭제는 그 창 안에 */
+    #tbody-person tr[tabindex] { cursor: pointer; }
+    #tbody-person tr[tabindex]:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+    .modal-actions .danger { margin-right: auto; color: var(--color-error); }
 
-    #tbody-person td:last-child,
-    #panel-수신인 thead th:last-child { width: 1%; }
     #tbody-person .count-badge { color: var(--color-ink); font-weight: 600; }
 
     /* ── 하단 작업 바 (검정, 상단 바와 짝) ── */
@@ -306,10 +307,9 @@
               <th>건물</th>
               <th>호수</th>
               <th>보유 우편</th>
-              <th>수정/삭제</th>
             </tr>
           </thead>
-          <tbody id="tbody-person"><tr><td colspan="5"><div class="empty">불러오는 중…</div></td></tr></tbody>
+          <tbody id="tbody-person"><tr><td colspan="4"><div class="empty">불러오는 중…</div></td></tr></tbody>
         </table>
       </div>
     </div>
@@ -418,6 +418,7 @@
       <div class="loc-block" data-prefix="ep"></div>
     </div>
     <div class="modal-actions">
+      <button type="button" class="btn btn-text danger" onclick="deletePerson(Number($('ep-id').value))">삭제</button>
       <button type="button" class="btn btn-quiet" onclick="closeModal('editPersonModal')">취소</button>
       <button type="button" class="btn btn-primary" onclick="submitEditPerson()">저장</button>
     </div>
@@ -913,29 +914,25 @@
       updateTabCount('cnt-person', personData, searchTerm());
       const tbody = $('tbody-person');
       if (!personData.length) {
-        tbody.innerHTML = `<tr><td colspan="5"><div class="empty">등록된 수신인이 없습니다</div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4"><div class="empty">등록된 수신인이 없습니다</div></td></tr>`;
         return;
       }
       const kw = searchTerm().toLowerCase();
       const rows = kw ? personData.filter(p => p.name.toLowerCase().includes(kw)) : personData;
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="5"><div class="empty">검색 결과가 없습니다</div></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4"><div class="empty">검색 결과가 없습니다</div></td></tr>`;
         return;
       }
       tbody.innerHTML = rows.map(p => {
         const loc = locCells(p.building, p.unit, p.org);
         return `
-  <tr>
+  <tr tabindex="0" onclick="openEditPersonModal(${p.id})" onkeydown="if (event.key === 'Enter') openEditPersonModal(${p.id})">
     <td><strong>${escapeHtml(p.name)}</strong></td>
     <td>${loc.b}</td>
     <td>${loc.u}</td>
     <td>${p.mail_count > 0
           ? `<span class="count-badge">${p.mail_count}건</span>`
           : '<span class="muted">없음</span>'}</td>
-    <td>
-      <button type="button" class="btn btn-text btn-sm" onclick="openEditPersonModal(${p.id})">수정</button>
-      <button type="button" class="btn btn-text btn-sm danger" onclick="deletePerson(${p.id})">삭제</button>
-    </td>
   </tr>
 `;
       }).join('');
@@ -948,6 +945,7 @@
       const res = await fetch(`/api/persons/${id}`, { method: 'DELETE' }).catch(() => null);
       if (!res || !res.ok) { alert('삭제에 실패했습니다.'); return; }
       personCache = [];
+      closeModal('editPersonModal');
       loadPersons();
       loadMails();
     }
