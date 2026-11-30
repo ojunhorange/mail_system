@@ -7,7 +7,7 @@
 
 ## 스택 · 실행
 
-- FastAPI 0.111 + Uvicorn, SQLite3(표준 라이브러리), 프런트는 빌드 도구 없는 순수 HTML/CSS/JS (프레임워크 도입 금지, 요청받지 않는 한).
+- FastAPI 0.111 + Uvicorn, SQLite3(표준 라이브러리), requests(강의실 예약 수집), 프런트는 빌드 도구 없는 순수 HTML/CSS/JS (프레임워크 도입 금지, 요청받지 않는 한).
 - `pip install -r requirements.txt` → `python -m uvicorn main:app` → `http://localhost:8000`
   - `--reload`는 이 환경에서 `main.py` 변경을 가끔 놓치므로 쓰지 않는다. `main.py`를 고치면 프로세스를 직접 재시작.
   - `static/*.html`은 매 요청마다 디스크에서 읽고(`FileResponse`) `Cache-Control: no-store`라 새로고침만으로 반영된다.
@@ -17,9 +17,12 @@
 ```
 main.py                 FastAPI 백엔드 전체 (라우트·DB 초기화·교수 시드) — 단일 모듈
 mail.db                 SQLite, 첫 실행 시 자동 생성
-static/tokens.css       두 페이지 공용 디자인 토큰(색·radius·shadow)·리셋·헤더 CSS. font-size는 페이지별 지정
+timetable.py            강의실 예약 수집(spacek API, 병렬)·표 HTML 생성. 구 Streamlit 앱(../timetable/run_all.py)에서 이식
+test_timetable.py       현재 시각 표시 로직 확인 (python test_timetable.py)
+static/tokens.css       웹 페이지 공용 디자인 토큰(색·radius·shadow)·리셋·헤더 CSS. font-size는 페이지별 지정
 static/index.html       우편물 등록/조회/배분 + 수신인 관리 (탭 UI, 인라인 CSS/JS)
 static/professors.html  교수 우편함 위치 검색·수정 (index.html과 코드 공유 없음)
+static/timetable.html   강의실 예약 현황 — 날짜 선택 후 /api/timetable 결과 HTML을 그대로 삽입
 extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
   popup.html/.js          입력 폼 — index.html의 디자인 토큰·수신인 자동완성 로직을 복사해 사용 (tokens.css 불러올 수 없음)
   content.js              mail.korea.ac.kr 작성 화면(SPA, iframe 에디터)에 제목/본문 채움
@@ -49,6 +52,7 @@ extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
 | GET | `/professors`, `/api/professors` | 교수 우편함 페이지 / 데이터 |
 | PATCH | `/api/professors/{id}` | 성함·위치 수정 (사물함 범위·자리 중복 검증, 빈 성함 400) |
 | DELETE | `/api/professors/{id}` | 삭제 (빈 칸으로) |
+| GET | `/timetable`, `/api/timetable?day=YYYY-MM-DD` | 강의실 예약 현황 페이지 / 표 HTML 조각. 날짜별 1시간 메모리 캐시, 수집 실패 502 |
 
 검색 파라미터는 없음 — 검색은 전부 프런트에서 처리.
 
@@ -66,6 +70,12 @@ extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
 - 입력 즉시 검색(디바운스, 부분일치). 일치 칸은 `--accent`(#790030) 배경 + 흰 글자로 하이라이트. 칸에 `border-radius` 없음(collapse 격자에서 배경만 둥글게 잘리던 문제).
 - 칸 hover 시 ✎(빈 칸은 ＋) 클릭 또는 더블클릭 → `prompt()`로 성함 입력 → PATCH. 성함을 비운 채 확인하면 확인 후 DELETE.
 - 위치를 옮기는 UI는 없음(의도적으로 제거). 필요하면 DB 직접 수정.
+
+### timetable.html — 강의실 예약 현황
+- 날짜 바꾸면 즉시 조회. 새 날짜 첫 조회는 spacek API 수집으로 수 초, 이후 1시간은 캐시.
+- 오늘이면 10초마다 표만 다시 받아 현재 시각 세로선·"지금 비어 있음"을 갱신(캐시 사용, 외부 호출 없음).
+- 표 스타일·토큰은 `timetable.py`의 `visualize()` 안 `<style>`에 있음. 시간 헤더 고정은 페이지 쪽 CSS.
+- `../timetable`(Streamlit 원본)은 그대로 둠 — 이쪽 `timetable.py`가 별도 사본.
 
 ### extension/ — 우편 도착 안내 메일 + DB 등록
 - 웹메일(mail.korea.ac.kr) 글쓰기 화면에서 팝업에 수신인/발신인/종류/크기/위치 입력 → "입력" 시 `content.js`가 제목·본문을 채우고, **채우기 성공 응답(`sendResponse({ok:true})`)을 받은 경우에만** `POST /api/mails`로 등록. 리스너는 `return true`로 포트를 유지해야 함(안 하면 `lastError`가 항상 세팅돼 등록이 막힘).

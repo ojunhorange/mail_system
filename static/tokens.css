@@ -40,8 +40,13 @@ header h1 {
   font-weight: 700;
 }
 
-header a {
+header nav {
   margin-left: auto;
+  display: flex;
+  gap: 20px;
+}
+
+header a {
   color: var(--accent);
   text-decoration: none;
   font-weight: 600;

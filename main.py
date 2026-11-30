@@ -1,13 +1,15 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 from typing import Optional, Literal
 from contextlib import contextmanager
 import sqlite3
 import os
+import time
 import calendar
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
+import timetable
 
 app = FastAPI(title="우편물 관리 시스템")
 
@@ -484,6 +486,35 @@ def root():
 @app.get("/professors")
 def professors_page():
     return FileResponse(os.path.join(STATIC_DIR, "professors.html"), headers=NO_CACHE_HEADERS)
+
+@app.get("/timetable")
+def timetable_page():
+    return FileResponse(os.path.join(STATIC_DIR, "timetable.html"), headers=NO_CACHE_HEADERS)
+
+# 강의실 예약 현황 (구 Streamlit timetable 앱 이식). 날짜별 spacek 응답을 1시간 메모리 캐시.
+# 일반 def라 스레드풀에서 돌아 — 새 날짜 수집(수 초) 중에도 우편 API는 막히지 않는다.
+# ponytail: 캐시가 날짜별로 계속 쌓임 (하루 수 KB, 서버 재시작 시 비워짐). 문제되면 오래된 날짜 정리.
+KST = timezone(timedelta(hours=9))
+TIMETABLE_TTL = 3600
+_timetable_cache = {}  # "YYYY-MM-DD" -> (받은 시각, 데이터)
+
+@app.get("/api/timetable", response_class=HTMLResponse)
+def timetable_table(day: str):
+    """해당 날짜 시간표 표 HTML 조각. 오늘이면 현재 시각 세로선·지금 빈 방 표시 포함."""
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="날짜는 YYYY-MM-DD 형식이어야 합니다")
+    hit = _timetable_cache.get(day)
+    if not hit or time.time() - hit[0] > TIMETABLE_TTL:
+        try:
+            hit = (time.time(), timetable.get_data(day))
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"예약 데이터를 가져오지 못했습니다: {e}")
+        _timetable_cache[day] = hit
+    now = datetime.now(KST)
+    now_min = now.hour * 60 + now.minute if day == now.date().isoformat() else None
+    return HTMLResponse(timetable.visualize(hit[1], day, now_min), headers=NO_CACHE_HEADERS)
 
 PROFESSOR_SELECT = "SELECT id, name, box, row, col FROM professor"
 
