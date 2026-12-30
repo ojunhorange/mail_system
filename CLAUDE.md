@@ -19,6 +19,7 @@ main.py                 FastAPI 백엔드 전체 (라우트·DB 초기화·교�
 mail.db                 SQLite, 첫 실행 시 자동 생성
 timetable.py            강의실 예약 수집(spacek API, 병렬)·표 HTML 생성. 구 Streamlit 앱(../timetable/run_all.py)에서 이식
 test_timetable.py       현재 시각 표시 로직 확인 (python test_timetable.py)
+test_disposal.py        폐기 단계 판정 확인 (python test_disposal.py)
 static/app.css          웹 페이지 공용 CSS(상단 바·버튼·입력·탭·장부 표·<dialog>). 첫 줄 Hallmark 스탬프, tokens.css·base.css를 @import
 static/tokens.css       디자인 토큰(브랜드 색·역할 색·간격·글자 크기·z). 값만, 규칙 없음
 static/base.css         Hallmark scaffold 기본 규칙(리셋·포커스 링·.container·reduced-motion) — 손대지 않음
@@ -36,7 +37,7 @@ extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
   - 위치는 `building`+`unit`(건물/호수) **또는** `org`(소속 단체) 중 정확히 하나. CHECK 제약 + API `validate_location`(둘 다 비면 400).
   - `location_key` = `addr:건물|호수` / `org:단체명` (`compute_location_key`). 수신인 식별·upsert·병합은 이름 + 이 키 기준.
   - `location_key='unknown'`("위치 미상")은 구버전 DB 마이그레이션 잔재로만 존재, 새로 생기지 않음. 시작 시 `migrate_old_person_schema()`가 구버전(`unit=='-'` 편법)을 `org`로 1회 변환.
-- `mail(id, person_id, mail_type CHECK(일반|등기), size CHECK(S|M|L), sender, received_at, created_at)` — 배분 완료 = 행 DELETE.
+- `mail(id, person_id, mail_type CHECK(일반|등기), size CHECK(S|M|L), sender, received_at, created_at, is_new, notified_at)` — 배분 완료 = 행 DELETE. `notified_at` = 폐기 안내 메일을 보낸 날짜(NULL = 안내 전), 수신인·수령일을 수정하면 비워짐.
 - `professor(id, name, box CHECK(6x5|12x5), row, col, UNIQUE(box,row,col))` — 테이블이 비어 있을 때만 `PROFESSORS_SEED`로 1회 시딩, 이후 DB가 진실 소스. `init_db()` 호출은 `PROFESSORS_SEED` 정의 뒤(`main.py` 맨 끝)에 있어야 함.
 - FK는 선언만 되어 있고 `PRAGMA foreign_keys` 꺼져 있음 → person 삭제 시 mail을 먼저 지우는 순서를 코드가 보장.
 
@@ -44,7 +45,8 @@ extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
 
 | Method | Path | 설명 |
 |---|---|---|
-| GET | `/api/mails` | 전체 우편물. 각 행에 `is_stale`(수령일 기준 6개월 경과, 조회 시 계산) 포함 |
+| GET | `/api/mails` | 전체 우편물. 각 행에 `disposal`(null/예약/대기/폐기)·`disposal_by`(수령 기한) 포함. 조회 시 `disposal_state()`가 계산 |
+| POST | `/api/mails/notified` | `{ids, notified}` 폐기 안내 기록(오늘 날짜) / `notified:false`면 취소(같은 수신인·같은 안내일 = 같은 메일로 보고 함께 취소) |
 | POST | `/api/mails` | 등록 (person 없으면 upsert) |
 | PATCH | `/api/mails/{id}` | 수정 (이름/위치/종류/크기/발신자/수령일). 위치 변경 시 person 재연결 |
 | DELETE | `/api/mails/{id}` | 배분 완료 (삭제) |
@@ -65,7 +67,7 @@ extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
 - 수신인 탭: 행 클릭(또는 Enter) → 수신인 수정 창. 삭제 버튼은 그 창 왼쪽 아래에만 있음(행별 수정/삭제 열 없음).
 - 검색(상단 입력창, 디바운스): 우편 탭은 일치 행 **하이라이트**, 수신인 탭은 일치 행만 **필터**. 서버 재요청 없이 캐시(`mailData`, `personData`) 재렌더.
 - 우편 행: 같은 수신인은 그룹(묶음) 행으로 접힘. 체크박스로 여러 건 선택 → 하단 바 "배부완료"로 일괄 삭제. "수정" 버튼은 행 hover/focus 시만 노출(터치 기기는 항상).
-- 폐기 대상(`is_stale`): 수령일과 수정 사이 "폐기" 열에 회색 `폐기` 배지. 그룹은 하위에 하나라도 있으면 요약 행에도 배지. **삭제는 자동화하지 않음** — 사람이 체크 후 배부완료.
+- 폐기 대상(수령 6개월 경과): "폐기" 열에 3단계 배지(이모지만) — ❗ 폐기 예약(안내 전) → 🚧 대기 중(안내 후 7일, 기한 당일 포함) → 🗑️ 폐기(기한 지남). 단계 이름은 툴팁에, 날짜는 툴팁과 수정 창에만. 그룹 요약 행은 하위의 단계를 모두 표시. 수정 창에서 안내 기록 취소 가능. **삭제는 자동화하지 않음** — 사람이 체크 후 배부완료.
 - 등록/수정 창: 네이티브 `<dialog>`(`openModal`/`closeModal` = `showModal()`/`close()`, Esc로 닫힘). "건물/호수 ↔ 소속 단체" 토글, 수신인 이름 자동완성(`GET /api/persons`). 등록 창은 열 때마다 빈 폼.
 - 레이아웃: 페이지 머리(제목 · 검색 · "+ 우편물 등록") → 탭 → 장부 표. 하단 검정 바에 배부완료·분류완료. 컨테이너 1200px, 세 탭의 표 모두 같은 폭.
 - 표 색: 미분류 = 노랑 바탕 + 호박색 왼쪽 띠, 검색 일치 = 옅은 크림슨 + 크림슨 띠, 크기 칸은 칸 전체 블록(S 아이보리 · M 검정 · L 크림슨).
@@ -84,6 +86,7 @@ extension/              Chrome 확장(MV3). mail_system과는 fetch로만 연동
 
 ### extension/ — 우편 도착 안내 메일 + DB 등록
 - 웹메일(mail.korea.ac.kr) 글쓰기 화면에서 팝업에 수신인/발신인/종류/크기/위치 입력 → "입력" 시 `content.js`가 제목·본문을 채우고, **채우기 성공 응답(`sendResponse({ok:true})`)을 받은 경우에만** `POST /api/mails`로 등록. 리스너는 `return true`로 포트를 유지해야 함(안 하면 `lastError`가 항상 세팅돼 등록이 막힘).
+- 상단 토글 "폐기 안내": `예약` 단계 우편을 수신인별 목록으로 보여주고, 누르면 그 사람의 해당 우편 전부를 메일 한 통에 채운 뒤 `POST /api/mails/notified`로 기록(등록은 하지 않음). 수령가능시간은 `content.js`의 `operatingTime` 하나를 도착 안내와 공용.
 - 실패 메시지 구분: 웹메일 탭 아님 / 작성창(글쓰기) 안 열림 / 서버 등록 실패.
 - 종류·위치 토글은 라디오를 시각적으로만 숨겨(`opacity:0`) Tab 진입 → ←/→ 전환 가능. 포커스 링 있음.
 - 수정 후 `chrome://extensions`에서 새로고침 필요. 실제 웹메일 동작은 사용자만 확인 가능.

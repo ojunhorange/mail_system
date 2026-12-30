@@ -94,6 +94,12 @@ function sendFill(payload) {
   });
 }
 
+function fillErrorMessage(fill) {
+  return fill === 'no-compose'
+    ? '⚠ 메일 작성창(글쓰기)을 먼저 열어 주세요'
+    : '⚠ 메일 작성 탭(mail.korea.ac.kr)에서 실행하세요';
+}
+
 // mail_system(/api/mails)에 우편 등록. 성공 여부를 돌려준다
 async function registerMail({ mailType, userName, senderAddr, loc, size }) {
   try {
@@ -233,9 +239,7 @@ submitBtn.addEventListener('click', async () => {
   const fill = await sendFill({ mailType, userName, senderAddr, receiverAddr });
   if (fill !== 'filled') {
     submitBtn.disabled = false;
-    setStatus(fill === 'no-compose'
-      ? '⚠ 메일 작성창(글쓰기)을 먼저 열어 주세요'
-      : '⚠ 메일 작성 탭(mail.korea.ac.kr)에서 실행하세요', 'err');
+    setStatus(fillErrorMessage(fill), 'err');
     return;
   }
 
@@ -249,3 +253,94 @@ submitBtn.addEventListener('click', async () => {
   setStatus('✅ 등록됨', 'ok');
   resetForm();
 });
+
+// ── 폐기 안내: 6개월 지난 우편의 수신인을 골라 안내 메일을 채운다 ──
+
+document.querySelectorAll('input[name="mode"]').forEach(radio => {
+  radio.addEventListener('change', () => {
+    const disposal = document.querySelector('input[name="mode"]:checked').value === 'disposal';
+    document.getElementById('arrival-panel').style.display = disposal ? 'none' : '';
+    document.getElementById('disposal-panel').style.display = disposal ? '' : 'none';
+    setStatus('');
+    if (disposal) loadDisposalList();
+  });
+});
+
+// 아직 안내하지 않은 폐기 대상 우편을 수신인별로 묶어 보여준다
+async function loadDisposalList() {
+  const list = document.getElementById('disposal-list');
+  let data;
+  try {
+    const res = await fetch(MAIL_SYSTEM_URL);
+    if (!res.ok) throw new Error(res.status);
+    data = await res.json();
+  } catch (err) {
+    console.warn('폐기 대상 조회 실패', err);
+    list.textContent = '';
+    setStatus('⚠ 목록을 불러오지 못했습니다 (서버 확인)', 'err');
+    return;
+  }
+
+  const byPerson = new Map();
+  [...data['일반'], ...data['등기']].filter(m => m.disposal === '예약').forEach(m => {
+    if (!byPerson.has(m.person_id)) byPerson.set(m.person_id, []);
+    byPerson.get(m.person_id).push(m);
+  });
+
+  list.textContent = byPerson.size ? '' : '안내할 폐기 대상 우편이 없습니다';
+  [...byPerson.values()]
+    .sort((a, b) => a[0].name.localeCompare(b[0].name, 'ko'))
+    .forEach(mails => {
+      const p = mails[0];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'disposal-item';
+      [['s-name', p.name],
+       ['s-loc', p.org || [p.building, p.unit].filter(Boolean).join(' ')],
+       ['s-count', `${mails.length}건`]].forEach(([cls, text]) => {
+        const span = document.createElement('span');
+        span.className = cls;
+        span.textContent = text;
+        btn.appendChild(span);
+      });
+      btn.addEventListener('click', () => fillDisposal(mails));
+      list.appendChild(btn);
+    });
+}
+
+async function fillDisposal(mails) {
+  const p = mails[0];
+  const buttons = document.querySelectorAll('.disposal-item');
+  buttons.forEach(b => { b.disabled = true; });
+  setStatus('채우는 중…');
+
+  const fill = await sendFill({
+    disposal: true,
+    userName: p.name,
+    receiverAddr: buildReceiverAddr(p.name, p),
+    deadline: p.disposal_by,
+    mails: mails.map(m => ({ mailType: m.mail_type, sender: m.sender, receivedAt: m.received_at }))
+  });
+  if (fill !== 'filled') {
+    buttons.forEach(b => { b.disabled = false; });
+    setStatus(fillErrorMessage(fill), 'err');
+    return;
+  }
+
+  // 본문을 채운 경우에만 안내 기록을 남긴다 (웹 장부에서 '대기 중'으로 바뀜)
+  try {
+    const res = await fetch(`${MAIL_SYSTEM_URL}/notified`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: mails.map(m => m.id) })
+    });
+    if (!res.ok) throw new Error(res.status);
+  } catch (err) {
+    console.warn('폐기 안내 기록 실패', err);
+    buttons.forEach(b => { b.disabled = false; });
+    setStatus('⚠ 본문은 채웠지만 안내 기록에 실패했습니다. 서버 확인 후 다시 눌러 주세요', 'err');
+    return;
+  }
+  setStatus(`✅ ${p.name}님 폐기 안내 ${mails.length}건 채움`, 'ok');
+  await loadDisposalList();
+}

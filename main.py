@@ -94,6 +94,8 @@ def migrate_mail_schema(conn):
     cols = [r["name"] for r in conn.execute("PRAGMA table_info(mail)")]
     if cols and "is_new" not in cols:
         conn.execute("ALTER TABLE mail ADD COLUMN is_new INTEGER NOT NULL DEFAULT 1")
+    if cols and "notified_at" not in cols:  # 폐기 안내 메일을 보낸 날짜 (NULL = 안내 전)
+        conn.execute("ALTER TABLE mail ADD COLUMN notified_at TEXT")
 
 def seed_professors(conn):
     """professor 테이블이 비어 있으면(최초 실행) 하드코딩된 PROFESSORS_SEED로 채운다.
@@ -119,7 +121,8 @@ def init_db():
                 sender      TEXT,
                 received_at TEXT NOT NULL,
                 created_at  TEXT NOT NULL DEFAULT (datetime('now','localtime')),
-                is_new      INTEGER NOT NULL DEFAULT 1
+                is_new      INTEGER NOT NULL DEFAULT 1,
+                notified_at TEXT
             );
             CREATE TABLE IF NOT EXISTS professor (
                 id   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -146,6 +149,11 @@ class MailBody(BaseModel):
     size: Literal['S', 'M', 'L']
     sender: Optional[str] = None
     received_at: Optional[str] = None  # YYYY-MM-DD (비면 오늘)
+
+
+class NotifiedBody(BaseModel):
+    ids: list[int]
+    notified: bool = True   # False면 안내 기록 취소
 
 
 class PersonBody(BaseModel):
@@ -196,10 +204,22 @@ def six_months_cutoff():
     last_day = calendar.monthrange(year, month)[1]
     return date(year, month, min(today.day, last_day)).isoformat()
 
+DISPOSAL_GRACE = timedelta(days=7)  # 폐기 안내 후 수령을 기다리는 기간
+
+def disposal_state(received_at, notified_at, today, cutoff):
+    """(상태, 수령 기한). 상태: None(폐기 대상 아님) / '예약'(안내 전) / '대기'(안내함) / '폐기'(기한 지남).
+    메일에 "기한까지 수령"이라고 적으므로 기한 당일은 아직 '대기'다.
+    안내 전이면 오늘 안내한다고 볼 때의 기한 — 확장이 메일 본문에 그대로 쓴다."""
+    if received_at > cutoff:
+        return None, None
+    due = (date.fromisoformat(notified_at) if notified_at else today) + DISPOSAL_GRACE
+    state = "예약" if not notified_at else "대기" if today <= due else "폐기"
+    return state, due.isoformat()
+
 # ── 조회/정렬 헬퍼 ─────────────────────────────────────────
 MAIL_SELECT = """
-    SELECT m.id, p.name, p.building, p.unit, p.org,
-           m.mail_type, m.size, m.sender, m.received_at, m.created_at, m.is_new
+    SELECT m.id, m.person_id, p.name, p.building, p.unit, p.org,
+           m.mail_type, m.size, m.sender, m.received_at, m.created_at, m.is_new, m.notified_at
     FROM mail m JOIN person p ON p.id = m.person_id
 """
 
@@ -219,9 +239,8 @@ def sort_key(row):
 def list_mails():
     """전체 우편물 조회 (일반/등기 분리, 정렬 적용).
     수령일(received_at, 사용자가 등록 시 지정한 날짜) 기준으로 6개월이 지난 우편은
-    각 행에 is_stale=True를 함께 내려준다 — 별도 탭으로 빼지 않고, 우편을 실제로
-    찾는 물리적 위치인 원래 종류(일반/등기) 탭 안에서 눈에 띄게 표시하기 위함
-    (프런트엔드가 이 값으로 행 색상을 반전시킴).
+    각 행에 폐기 단계(disposal)와 수령 기한(disposal_by)을 함께 내려준다 — 별도 탭으로
+    빼지 않고, 우편을 실제로 찾는 물리적 위치인 원래 종류(일반/등기) 탭 안에서 표시하기 위함.
     실제 삭제는 하지 않고 조회 시점에 계산만 하므로, 별도 스케줄러 없이 서버가 켜져서
     이 API가 호출될 때마다 최신 기준으로 다시 계산된다."""
     with db() as conn:
@@ -230,7 +249,7 @@ def list_mails():
     data = [dict(r) for r in rows]
     cutoff = six_months_cutoff()
     for r in data:
-        r["is_stale"] = r["received_at"] <= cutoff
+        r["disposal"], r["disposal_by"] = disposal_state(r["received_at"], r["notified_at"], date.today(), cutoff)
 
     return {
         "일반": sorted([r for r in data if r["mail_type"] == "일반"], key=sort_key),
@@ -280,7 +299,8 @@ def create_mail(body: MailBody):
 
 @app.patch("/api/mails/{mail_id}")
 def update_mail(mail_id: int, body: MailBody):
-    """잘못 입력된 우편물 정보 수정. 수신인 정보가 바뀌면 person도 upsert."""
+    """잘못 입력된 우편물 정보 수정. 수신인 정보가 바뀌면 person도 upsert.
+    수신인·수령일이 바뀌면 이전 폐기 안내는 무효라 기록(notified_at)을 비운다."""
     name, building, unit, org, received = mail_fields(body)
 
     with db() as conn:
@@ -289,9 +309,11 @@ def update_mail(mail_id: int, body: MailBody):
 
         person_id = upsert_person(conn, name, building, unit, org)
         conn.execute("""
-            UPDATE mail SET person_id=?, mail_type=?, size=?, sender=?, received_at=?
+            UPDATE mail SET
+                notified_at = CASE WHEN person_id=? AND received_at=? THEN notified_at END,
+                person_id=?, mail_type=?, size=?, sender=?, received_at=?
             WHERE id=?
-        """, (person_id, body.mail_type, body.size, body.sender, received, mail_id))
+        """, (person_id, received, person_id, body.mail_type, body.size, body.sender, received, mail_id))
         conn.commit()
         return dict(fetch_mail_row(conn, mail_id))
 
@@ -305,6 +327,27 @@ def delete_mail(mail_id: int):
         if result.rowcount == 0:
             raise HTTPException(status_code=404, detail="해당 우편물이 없습니다")
         return {"ok": True}
+
+
+@app.post("/api/mails/notified")
+def set_notified(body: NotifiedBody):
+    """폐기 안내 메일을 보낸 우편에 오늘 날짜를 기록.
+    notified=False면 기록 취소 — 같은 메일로 안내한 우편은 한꺼번에 취소한다.
+    ponytail: '같은 메일' = 같은 수신인 + 같은 안내일. 하루에 한 사람에게 두 통을 나눠 보내면
+    둘 다 취소됨. 구분이 필요해지면 안내마다 고유 번호를 저장할 것."""
+    if body.notified:
+        sql = "UPDATE mail SET notified_at=? WHERE id=?"
+        params = [(date.today().isoformat(), i) for i in body.ids]
+    else:
+        sql = """UPDATE mail SET notified_at=NULL WHERE (person_id, notified_at) IN
+                 (SELECT person_id, notified_at FROM mail WHERE id=?)"""
+        params = [(i,) for i in body.ids]
+    with db() as conn:
+        updated = conn.executemany(sql, params).rowcount if params else 0
+        conn.commit()
+        if updated <= 0:
+            raise HTTPException(status_code=404, detail="해당 우편물이 없습니다")
+        return {"ok": True, "updated": updated}
 
 
 @app.post("/api/mails/clear-highlights")

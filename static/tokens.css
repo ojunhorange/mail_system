@@ -26,11 +26,14 @@
   --color-focus: var(--color-crimson);
   --color-hl: #FFF3CD;
   --color-hl-edge: #A0680F;
+  --color-pill-red: #F7ABA3;
+  --color-pill-yellow: #FFD043;
   --color-error: #B3261E;
   --color-scrim: rgb(28 33 31 / 0.45);
 
   --font-display: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-body: 'Pretendard', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --font-emoji: 'Segoe UI Emoji', 'Apple Color Emoji', sans-serif;
   --display-weight: 700;
 
   /* 앱 스케일 (1.2) */
